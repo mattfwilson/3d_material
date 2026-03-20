@@ -8,6 +8,15 @@ A browser-based tool for motion designers to create and edit procedurally-define
 
 A motion designer can open the tool, dial in a convincing animated cloth material with no code, and instantly share it with a colleague or client via link.
 
+## Current Milestone: v1.0 Core Editor
+
+**Goal:** Ship a fully functional browser-based cloth material editor with real-time 3D preview, all motion/visual/geometry/lighting controls, and shareable URL.
+
+**Target features:**
+- Real-time animated cloth/flag WebGL canvas with orbit controls
+- Motion, visual, geometry, and lighting sliders
+- Shareable URL encoding full material state
+
 ## Requirements
 
 ### Validated
@@ -54,4 +63,4 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 | Sliders-only editing | Motion designer audience — accessibility over power | — Pending |
 
 ---
-*Last updated: 2026-03-19 after initialization*
+*Last updated: 2026-03-20 after milestone v1.0 started*
