@@ -1,19 +1,63 @@
-# State: 3D Material Editor
-
-## Current Position
-
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-20 — Milestone v1.0 started
+# Project State
 
 ## Project Reference
 
 See: .planning/PROJECT.md (updated 2026-03-20)
 
 **Core value:** A motion designer can dial in a convincing animated cloth material with no code and instantly share it via link.
-**Current focus:** Milestone v1.0 — Core Editor
+**Current focus:** Phase 1 — Renderer Foundation
+
+## Current Position
+
+Phase: 1 of 4 (Renderer Foundation)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-03-20 — Roadmap created, 20 v1 requirements mapped across 4 phases
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0
+- Average duration: -
+- Total execution time: 0 hours
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
+
+**Recent Trend:**
+- Last 5 plans: -
+- Trend: -
+
+*Updated after each plan completion*
 
 ## Accumulated Context
 
-(None yet — accumulated during execution)
+### Decisions
+
+Decisions are logged in PROJECT.md Key Decisions table.
+Recent decisions affecting current work:
+
+- [Phase 1]: Set `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))` on day one — HiDPI screens are the target audience
+- [Phase 1]: Set `outputColorSpace = THREE.SRGBColorSpace` and `toneMapping = THREE.ACESFilmicToneMapping` at renderer init — wrong defaults produce unreliable cloth appearance
+- [Phase 2]: Simulation substrate decision (GPU vs CPU Verlet) must be committed here — retrofitting GPU compute later is a rewrite
+- [Phase 4]: URL state must be binary float32 + base64url + version byte — design before first parameter touches the URL
+
+### Pending Todos
+
+None yet.
+
+### Blockers/Concerns
+
+- [Phase 2]: Profile JS Verlet at 30x20 vertices early. If physics loop exceeds 4ms, switch to GPU path before wiring any UI controls.
+- [Phase 3]: Verify Leva 0.9.x currency before starting (`npm info leva version`). Fallback is Tweakpane with a thin React binding layer.
+
+## Session Continuity
+
+Last session: 2026-03-20
+Stopped at: Roadmap created — ready to plan Phase 1
+Resume file: None

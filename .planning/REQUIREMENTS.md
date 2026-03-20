@@ -87,23 +87,23 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PREV-01 | Phase 1 | Pending |
 | PREV-02 | Phase 1 | Pending |
 | PREV-03 | Phase 2 | Pending |
-| MOTI-01 | Phase 3 | Pending |
-| MOTI-02 | Phase 3 | Pending |
-| MOTI-03 | Phase 3 | Pending |
-| MOTI-04 | Phase 3 | Pending |
+| MOTI-01 | Phase 2 | Pending |
+| MOTI-02 | Phase 2 | Pending |
+| MOTI-03 | Phase 2 | Pending |
+| MOTI-04 | Phase 2 | Pending |
+| GEOM-01 | Phase 2 | Pending |
+| GEOM-02 | Phase 2 | Pending |
+| GEOM-03 | Phase 2 | Pending |
 | VISU-01 | Phase 3 | Pending |
 | VISU-02 | Phase 3 | Pending |
 | VISU-03 | Phase 3 | Pending |
 | VISU-04 | Phase 3 | Pending |
-| GEOM-01 | Phase 3 | Pending |
-| GEOM-02 | Phase 3 | Pending |
-| GEOM-03 | Phase 3 | Pending |
 | LGHT-01 | Phase 3 | Pending |
 | LGHT-02 | Phase 3 | Pending |
-| UX-01 | Phase 4 | Pending |
-| UX-02 | Phase 4 | Pending |
 | UX-03 | Phase 3 | Pending |
 | UX-04 | Phase 3 | Pending |
+| UX-01 | Phase 4 | Pending |
+| UX-02 | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 20 total
@@ -112,4 +112,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-19*
-*Last updated: 2026-03-19 after initial definition*
+*Last updated: 2026-03-20 after roadmap creation*
