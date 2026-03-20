@@ -10,47 +10,54 @@ describe('Scene', () => {
 
   it('contains a mesh child', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene />)
-    const meshes = renderer.scene.findAllByType('mesh')
+    const meshes = renderer.scene.findAllByType('Mesh')
     expect(meshes.length).toBeGreaterThan(0)
   })
 
   it('PlaneGeometry has args [3, 2, 30, 30]', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene />)
-    const geo = renderer.scene.findByType('planeGeometry')
-    expect(geo.props.args).toEqual([3, 2, 30, 30])
+    const mesh = renderer.scene.findByType('Mesh')
+    const geo = mesh.instance.geometry
+    expect(geo.parameters.width).toBe(3)
+    expect(geo.parameters.height).toBe(2)
+    expect(geo.parameters.widthSegments).toBe(30)
+    expect(geo.parameters.heightSegments).toBe(30)
   })
 
   it('MeshStandardMaterial has color "#c0c0c0", roughness 0.6, metalness 0', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene />)
-    const mat = renderer.scene.findByType('meshStandardMaterial')
-    expect(mat.props.color).toBe('#c0c0c0')
-    expect(mat.props.roughness).toBe(0.6)
-    expect(mat.props.metalness).toBe(0)
+    const mesh = renderer.scene.findByType('Mesh')
+    const mat = mesh.instance.material
+    expect('#' + mat.color.getHexString()).toBe('#c0c0c0')
+    expect(mat.roughness).toBe(0.6)
+    expect(mat.metalness).toBe(0)
   })
 
   it('MeshStandardMaterial has side equal to THREE.DoubleSide (value 2)', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene />)
-    const mat = renderer.scene.findByType('meshStandardMaterial')
-    expect(mat.props.side).toBe(2)
+    const mesh = renderer.scene.findByType('Mesh')
+    const mat = mesh.instance.material
+    expect(mat.side).toBe(2)
   })
 
   it('OrbitControls is present with minDistance 1 and maxDistance 10', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene />)
-    const controls = renderer.scene.findByType('orbitControls')
-    expect(controls.props.minDistance).toBe(1)
-    expect(controls.props.maxDistance).toBe(10)
+    const controls = renderer.scene.findAll((node: any) => 'minDistance' in node.props)
+    expect(controls.length).toBeGreaterThan(0)
+    expect(controls[0].props.minDistance).toBe(1)
+    expect(controls[0].props.maxDistance).toBe(10)
   })
 
   it('ambientLight has intensity 0.4', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene />)
-    const light = renderer.scene.findByType('ambientLight')
-    expect(light.props.intensity).toBe(0.4)
+    const light = renderer.scene.findByType('AmbientLight')
+    expect(light.instance.intensity).toBe(0.4)
   })
 
   it('directionalLight has intensity 1.0 and position [5, 10, 5]', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene />)
-    const light = renderer.scene.findByType('directionalLight')
-    expect(light.props.intensity).toBe(1.0)
-    expect(light.props.position).toEqual([5, 10, 5])
+    const light = renderer.scene.findByType('DirectionalLight')
+    expect(light.instance.intensity).toBe(1.0)
+    expect(light.instance.position.toArray()).toEqual([5, 10, 5])
   })
 })
