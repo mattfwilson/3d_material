@@ -28,7 +28,9 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. User can rotate and zoom the camera with mouse or trackpad and the view responds smoothly
   3. The rendered cloth looks visually correct on HiDPI screens — sharp, not blurry
   4. The canvas resizes correctly when the browser window is resized
-**Plans**: TBD
+**Plans**: 1 plan
+Plans:
+- [ ] 01-01-PLAN.md — Scaffold project + build full-viewport WebGL canvas with cloth mesh and orbit controls
 
 ### Phase 2: Cloth Physics and Geometry
 **Goal**: The cloth animates continuously with wind-driven wave motion, and users can control motion behavior and panel geometry through sliders
@@ -71,7 +73,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Renderer Foundation | 0/TBD | Not started | - |
+| 1. Renderer Foundation | 0/1 | Planning complete | - |
 | 2. Cloth Physics and Geometry | 0/TBD | Not started | - |
 | 3. Material and Lighting Controls | 0/TBD | Not started | - |
 | 4. URL Persistence | 0/TBD | Not started | - |
