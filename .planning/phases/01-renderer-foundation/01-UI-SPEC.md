@@ -58,7 +58,7 @@ No typography surfaces in Phase 1. Tokens declared for downstream phases.
 | Role | Size | Weight | Line Height | Notes |
 |------|------|--------|-------------|-------|
 | Body | 14px | 400 | 1.5 | Future overlay labels, control values |
-| Label | 12px | 500 | 1.4 | Slider labels, parameter names (Phase 3) |
+| Label | 12px | 400 | 1.4 | Slider labels, parameter names (Phase 3) |
 | Heading | 16px | 600 | 1.2 | Panel section headers (Phase 3) |
 | Display | 20px | 600 | 1.2 | Not used in v1 |
 
