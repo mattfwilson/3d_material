@@ -7,8 +7,8 @@
 
 ### Core Preview
 
-- [ ] **PREV-01**: User sees a real-time animated cloth/flag mesh in a 3D WebGL canvas at 60fps
-- [ ] **PREV-02**: User can rotate and zoom the camera with mouse/trackpad (orbit controls)
+- [x] **PREV-01**: User sees a real-time animated cloth/flag mesh in a 3D WebGL canvas at 60fps
+- [x] **PREV-02**: User can rotate and zoom the camera with mouse/trackpad (orbit controls)
 - [ ] **PREV-03**: Cloth animates continuously without user interaction (always in motion)
 
 ### Motion / Physics
@@ -84,8 +84,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PREV-01 | Phase 1 | Pending |
-| PREV-02 | Phase 1 | Pending |
+| PREV-01 | Phase 1 | Complete |
+| PREV-02 | Phase 1 | Complete |
 | PREV-03 | Phase 2 | Pending |
 | MOTI-01 | Phase 2 | Pending |
 | MOTI-02 | Phase 2 | Pending |

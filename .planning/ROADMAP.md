@@ -12,7 +12,7 @@ Build a browser-based cloth material editor in four dependency-ordered phases. P
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Renderer Foundation** - WebGL canvas with correct rendering, DPI scaling, color space, and orbit controls
+- [x] **Phase 1: Renderer Foundation** - WebGL canvas with correct rendering, DPI scaling, color space, and orbit controls (completed 2026-03-20)
 - [ ] **Phase 2: Cloth Physics and Geometry** - Continuously animated cloth mesh with motion and geometry controls
 - [ ] **Phase 3: Material and Lighting Controls** - Full visual parameter panel: color, sheen, roughness, pattern, lighting, reset, labels
 - [ ] **Phase 4: URL Persistence** - Shareable URL that fully restores the exact cloth configuration
@@ -73,7 +73,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Renderer Foundation | 0/1 | Planning complete | - |
+| 1. Renderer Foundation | 1/1 | Complete   | 2026-03-20 |
 | 2. Cloth Physics and Geometry | 0/TBD | Not started | - |
 | 3. Material and Lighting Controls | 0/TBD | Not started | - |
 | 4. URL Persistence | 0/TBD | Not started | - |

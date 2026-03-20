@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 1 context gathered
-last_updated: "2026-03-20T19:00:48.705Z"
+stopped_at: Completed 01-renderer-foundation-01-PLAN.md
+last_updated: "2026-03-20T19:40:47.431Z"
 last_activity: 2026-03-20 — Roadmap created, 20 v1 requirements mapped across 4 phases
 progress:
   total_phases: 4
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  completed_phases: 1
+  total_plans: 1
+  completed_plans: 1
   percent: 0
 ---
 
@@ -50,6 +50,7 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+| Phase 01-renderer-foundation P01 | 45 | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -62,6 +63,10 @@ Recent decisions affecting current work:
 - [Phase 1]: Set `outputColorSpace = THREE.SRGBColorSpace` and `toneMapping = THREE.ACESFilmicToneMapping` at renderer init — wrong defaults produce unreliable cloth appearance
 - [Phase 2]: Simulation substrate decision (GPU vs CPU Verlet) must be committed here — retrofitting GPU compute later is a rewrite
 - [Phase 4]: URL state must be binary float32 + base64url + version byte — design before first parameter touches the URL
+- [Phase 01-renderer-foundation]: R3F default outputColorSpace (sRGB) and toneMapping used — do not override in gl prop
+- [Phase 01-renderer-foundation]: React 19 ref passed as plain prop to ClothMesh (no forwardRef needed)
+- [Phase 01-renderer-foundation]: OrbitControls makeDefault=true so useThree().controls resolves in Phase 3
+- [Phase 01-renderer-foundation]: Geometry ref exposed from ClothMesh as React.Ref<BufferGeometry> ready for Phase 2 physics
 
 ### Pending Todos
 
@@ -74,6 +79,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-20T19:00:48.702Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-renderer-foundation/01-CONTEXT.md
+Last session: 2026-03-20T19:40:47.428Z
+Stopped at: Completed 01-renderer-foundation-01-PLAN.md
+Resume file: None
