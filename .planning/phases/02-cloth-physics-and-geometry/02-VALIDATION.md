@@ -2,8 +2,8 @@
 phase: 2
 slug: cloth-physics-and-geometry
 status: draft
-nyquist_compliant: false
-wave_0_complete: false
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-03-20
 ---
 
@@ -36,16 +36,13 @@ created: 2026-03-20
 
 ## Per-Task Verification Map
 
-| Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
-|---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 2-01-01 | 01 | 1 | MOTI-01 | unit | `npm test -- --run` | ❌ W0 | ⬜ pending |
-| 2-01-02 | 01 | 1 | MOTI-02 | unit | `npm test -- --run` | ❌ W0 | ⬜ pending |
-| 2-01-03 | 01 | 1 | MOTI-03 | unit | `npm test -- --run` | ❌ W0 | ⬜ pending |
-| 2-01-04 | 01 | 1 | MOTI-04 | unit | `npm test -- --run` | ❌ W0 | ⬜ pending |
-| 2-02-01 | 02 | 2 | GEOM-01 | unit | `npm test -- --run` | ❌ W0 | ⬜ pending |
-| 2-02-02 | 02 | 2 | GEOM-02 | unit | `npm test -- --run` | ❌ W0 | ⬜ pending |
-| 2-02-03 | 02 | 2 | GEOM-03 | unit | `npm test -- --run` | ❌ W0 | ⬜ pending |
-| 2-03-01 | 03 | 3 | PREV-03 | unit | `npm test -- --run` | ❌ W0 | ⬜ pending |
+| Task | Plan | Wave | Requirements | Test Type | Automated Command | Test File | Status |
+|------|------|------|-------------|-----------|-------------------|-----------|--------|
+| 02-01 Task 1: Lift state + useFrame wave loop | 01 | 1 | PREV-03, MOTI-01, MOTI-02, MOTI-03, MOTI-04, GEOM-01, GEOM-02, GEOM-03 | unit (TDD) | `npx vitest run src/components/ClothMesh.test.tsx` | src/components/ClothMesh.test.tsx | ⬜ pending |
+| 02-01 Task 2: Update Scene.test.tsx for prop-driven geometry | 01 | 1 | GEOM-01, GEOM-02 | unit | `npx vitest run src/components/Scene.test.tsx` | src/components/Scene.test.tsx | ⬜ pending |
+| 02-02 Task 1: Create ControlPanel + tests | 02 | 2 | MOTI-01, MOTI-02, MOTI-03, MOTI-04, GEOM-01, GEOM-02, GEOM-03 | unit (TDD) | `npx vitest run src/components/ControlPanel.test.tsx` | src/components/ControlPanel.test.tsx | ⬜ pending |
+| 02-02 Task 2: Wire ControlPanel into App.tsx | 02 | 2 | GEOM-02 | integration | `npx vitest run` | (full suite) | ⬜ pending |
+| 02-03 Task 1: Visual verification checkpoint | 03 | 3 | PREV-03, MOTI-01, MOTI-02, MOTI-03, MOTI-04, GEOM-01, GEOM-02, GEOM-03 | manual | human-verify | N/A | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -53,9 +50,11 @@ created: 2026-03-20
 
 ## Wave 0 Requirements
 
-- [ ] `src/components/__tests__/ClothMesh.physics.test.tsx` — stubs for MOTI-01, MOTI-02, MOTI-03, MOTI-04
-- [ ] `src/components/__tests__/ClothMesh.geometry.test.tsx` — stubs for GEOM-01, GEOM-02, GEOM-03
-- [ ] `src/components/__tests__/ClothMesh.integration.test.tsx` — stubs for PREV-03
+- [x] `src/components/ClothMesh.test.tsx` — created by 02-01 Task 1 (TDD: tests written before implementation)
+- [x] `src/components/ControlPanel.test.tsx` — created by 02-02 Task 1 (TDD: tests written before implementation)
+- [x] `src/components/Scene.test.tsx` — already exists from Phase 1; updated by 02-01 Task 2
+
+*All test files are created as part of TDD tasks (test-first). No separate Wave 0 scaffold needed — the `tdd="true"` attribute on Tasks 02-01-T1 and 02-02-T1 ensures tests are written before production code.*
 
 *Existing vitest + @react-three/test-renderer infrastructure detected — no new installs needed.*
 
@@ -66,17 +65,17 @@ created: 2026-03-20
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
 | Wind-driven wave appears visually natural | MOTI-01 | Visual aesthetics not checkable via vertex positions alone | Open browser, observe cloth motion looks like fabric in wind (not robotic/linear) |
-| Geometry preset shape changes look correct | GEOM-03 | Visual shape verification requires human judgement | Switch between flag/banner/draped panel presets, confirm each has distinct geometry shape |
+| Geometry preset shape changes look correct | GEOM-02 | Visual shape verification requires human judgement | Switch between flag/banner/draped panel presets, confirm each has distinct geometry shape |
 
 ---
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 10s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 10s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated
