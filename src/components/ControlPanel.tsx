@@ -1,0 +1,94 @@
+type Preset = 'flag' | 'banner' | 'draped'
+
+interface ControlPanelProps {
+  frequency: number; onFrequencyChange: (v: number) => void
+  amplitude: number; onAmplitudeChange: (v: number) => void
+  flutterSpeed: number; onFlutterSpeedChange: (v: number) => void
+  windDirection: number; onWindDirectionChange: (v: number) => void
+  width: number; onWidthChange: (v: number) => void
+  height: number; onHeightChange: (v: number) => void
+  creaseDepth: number; onCreaseDepthChange: (v: number) => void
+  preset: Preset; onPresetChange: (p: Preset) => void
+}
+
+interface SliderProps {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  format: (v: number) => string
+  unit?: string
+  onChange: (v: number) => void
+}
+
+function Slider({ label, value, min, max, step, format, unit = '', onChange }: SliderProps) {
+  return (
+    <label className="flex flex-col gap-1">
+      <div className="flex justify-between text-xs text-neutral-400">
+        <span>{label}</span>
+        <span>{`${format(value)}${unit}`}</span>
+      </div>
+      <input
+        type="range"
+        min={min} max={max} step={step}
+        value={value}
+        onChange={e => onChange(Number(e.target.value))}
+        className="w-full h-1 rounded appearance-none cursor-pointer bg-neutral-600 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
+      />
+    </label>
+  )
+}
+
+function PresetSelector({ preset, onPresetChange }: { preset: Preset; onPresetChange: (p: Preset) => void }) {
+  const presets: Preset[] = ['flag', 'banner', 'draped']
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs text-neutral-400">Preset</span>
+      <div className="flex gap-2">
+        {presets.map(p => (
+          <button
+            key={p}
+            data-active={preset === p}
+            onClick={() => onPresetChange(p)}
+            className="flex-1 py-1 text-xs rounded border border-neutral-600 data-[active=true]:border-white data-[active=true]:text-white text-neutral-400"
+          >
+            {p.charAt(0).toUpperCase() + p.slice(1)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function ControlPanel(props: ControlPanelProps) {
+  return (
+    <div className="w-64 h-screen bg-[#1e1e1e] flex flex-col gap-6 p-4 pt-8 pb-8 overflow-y-auto">
+      <section>
+        <h2 className="text-base font-semibold text-white mb-4">Motion</h2>
+        <div className="flex flex-col gap-2">
+          <Slider label="Frequency" value={props.frequency} min={0.5} max={8} step={0.1}
+            format={v => v.toFixed(1)} onChange={props.onFrequencyChange} />
+          <Slider label="Amplitude" value={props.amplitude} min={0} max={0.5} step={0.01}
+            format={v => v.toFixed(2)} onChange={props.onAmplitudeChange} />
+          <Slider label="Flutter Speed" value={props.flutterSpeed} min={0.1} max={5} step={0.1}
+            format={v => v.toFixed(1)} unit={'×'} onChange={props.onFlutterSpeedChange} />
+          <Slider label="Wind Direction" value={props.windDirection} min={-180} max={180} step={1}
+            format={v => v.toFixed(0)} unit={'°'} onChange={props.onWindDirectionChange} />
+        </div>
+      </section>
+      <section>
+        <h2 className="text-base font-semibold text-white mb-4">Geometry</h2>
+        <div className="flex flex-col gap-2">
+          <PresetSelector preset={props.preset} onPresetChange={props.onPresetChange} />
+          <Slider label="Width" value={props.width} min={0.5} max={6} step={0.1}
+            format={v => v.toFixed(1)} unit="u" onChange={props.onWidthChange} />
+          <Slider label="Height" value={props.height} min={0.5} max={6} step={0.1}
+            format={v => v.toFixed(1)} unit="u" onChange={props.onHeightChange} />
+          <Slider label="Crease Depth" value={props.creaseDepth} min={-0.5} max={0.5} step={0.01}
+            format={v => v.toFixed(2)} onChange={props.onCreaseDepthChange} />
+        </div>
+      </section>
+    </div>
+  )
+}

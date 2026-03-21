@@ -55,7 +55,7 @@ describe('ControlPanel rendering', () => {
     expect(screen.getByText('2.0')).toBeInTheDocument()
     // amplitude: 0.15 -> "0.15"
     expect(screen.getByText('0.15')).toBeInTheDocument()
-    // wind direction: 0 -> "0°"
+    // wind direction: 0 with degree unit
     expect(screen.getByText('0°')).toBeInTheDocument()
   })
 })
