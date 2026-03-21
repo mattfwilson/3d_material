@@ -2,16 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: Phase 2 context gathered
-last_updated: "2026-03-20T23:11:41.525Z"
-last_activity: 2026-03-20 — Roadmap created, 20 v1 requirements mapped across 4 phases
+status: unknown
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-03-21T22:32:05.679Z"
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 1
-  completed_plans: 1
-  percent: 0
+  total_plans: 4
+  completed_plans: 2
 ---
 
 # Project State
@@ -21,20 +19,17 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-20)
 
 **Core value:** A motion designer can dial in a convincing animated cloth material with no code and instantly share it via link.
-**Current focus:** Phase 1 — Renderer Foundation
+**Current focus:** Phase 02 — cloth-physics-and-geometry
 
 ## Current Position
 
-Phase: 1 of 4 (Renderer Foundation)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-03-20 — Roadmap created, 20 v1 requirements mapped across 4 phases
-
-Progress: [░░░░░░░░░░] 0%
+Phase: 02 (cloth-physics-and-geometry) — EXECUTING
+Plan: 2 of 3
 
 ## Performance Metrics
 
 **Velocity:**
+
 - Total plans completed: 0
 - Average duration: -
 - Total execution time: 0 hours
@@ -46,11 +41,13 @@ Progress: [░░░░░░░░░░] 0%
 | - | - | - | - |
 
 **Recent Trend:**
+
 - Last 5 plans: -
 - Trend: -
 
 *Updated after each plan completion*
 | Phase 01-renderer-foundation P01 | 45 | 3 tasks | 9 files |
+| Phase 02-cloth-physics-and-geometry P01 | 339 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -67,6 +64,9 @@ Recent decisions affecting current work:
 - [Phase 01-renderer-foundation]: React 19 ref passed as plain prop to ClothMesh (no forwardRef needed)
 - [Phase 01-renderer-foundation]: OrbitControls makeDefault=true so useThree().controls resolves in Phase 3
 - [Phase 01-renderer-foundation]: Geometry ref exposed from ClothMesh as React.Ref<BufferGeometry> ready for Phase 2 physics
+- [Phase 02-cloth-physics-and-geometry]: windDirection stored as degrees in React state, converted to radians inside ClothMesh useFrame
+- [Phase 02-cloth-physics-and-geometry]: Left-edge pinning explicitly sets Y=0 and Z=0 to ensure vertices are flat at origin (not left at rest-pose Y)
+- [Phase 02-cloth-physics-and-geometry]: Crease uses cosine falloff: Math.cos(distFromCenter * PI * 0.5) for smooth fabric fold appearance
 
 ### Pending Todos
 
@@ -79,6 +79,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-20T23:11:41.521Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-cloth-physics-and-geometry/02-CONTEXT.md
+Last session: 2026-03-21T22:32:05.676Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None

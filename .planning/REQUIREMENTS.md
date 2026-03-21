@@ -9,14 +9,14 @@
 
 - [x] **PREV-01**: User sees a real-time animated cloth/flag mesh in a 3D WebGL canvas at 60fps
 - [x] **PREV-02**: User can rotate and zoom the camera with mouse/trackpad (orbit controls)
-- [ ] **PREV-03**: Cloth animates continuously without user interaction (always in motion)
+- [x] **PREV-03**: Cloth animates continuously without user interaction (always in motion)
 
 ### Motion / Physics
 
-- [ ] **MOTI-01**: User can control wave frequency (oscillation speed) via slider
-- [ ] **MOTI-02**: User can control wave amplitude (displacement distance) via slider
-- [ ] **MOTI-03**: User can control flutter speed (animation playback rate) via slider
-- [ ] **MOTI-04**: User can control wind direction (angle of simulated wind) via slider
+- [x] **MOTI-01**: User can control wave frequency (oscillation speed) via slider
+- [x] **MOTI-02**: User can control wave amplitude (displacement distance) via slider
+- [x] **MOTI-03**: User can control flutter speed (animation playback rate) via slider
+- [x] **MOTI-04**: User can control wind direction (angle of simulated wind) via slider
 
 ### Visual Appearance
 
@@ -27,9 +27,9 @@
 
 ### Geometry
 
-- [ ] **GEOM-01**: User can control panel width and height via sliders
-- [ ] **GEOM-02**: User can select geometry shape presets (flag, banner, draped panel)
-- [ ] **GEOM-03**: User can add crease/fold to the cloth geometry via control
+- [x] **GEOM-01**: User can control panel width and height via sliders
+- [x] **GEOM-02**: User can select geometry shape presets (flag, banner, draped panel)
+- [x] **GEOM-03**: User can add crease/fold to the cloth geometry via control
 
 ### Lighting
 
@@ -86,14 +86,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | PREV-01 | Phase 1 | Complete |
 | PREV-02 | Phase 1 | Complete |
-| PREV-03 | Phase 2 | Pending |
-| MOTI-01 | Phase 2 | Pending |
-| MOTI-02 | Phase 2 | Pending |
-| MOTI-03 | Phase 2 | Pending |
-| MOTI-04 | Phase 2 | Pending |
-| GEOM-01 | Phase 2 | Pending |
-| GEOM-02 | Phase 2 | Pending |
-| GEOM-03 | Phase 2 | Pending |
+| PREV-03 | Phase 2 | Complete |
+| MOTI-01 | Phase 2 | Complete |
+| MOTI-02 | Phase 2 | Complete |
+| MOTI-03 | Phase 2 | Complete |
+| MOTI-04 | Phase 2 | Complete |
+| GEOM-01 | Phase 2 | Complete |
+| GEOM-02 | Phase 2 | Complete |
+| GEOM-03 | Phase 2 | Complete |
 | VISU-01 | Phase 3 | Pending |
 | VISU-02 | Phase 3 | Pending |
 | VISU-03 | Phase 3 | Pending |
