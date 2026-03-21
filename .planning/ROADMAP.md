@@ -42,7 +42,11 @@ Plans:
   3. User can change flutter speed and wind direction sliders and see corresponding cloth behavior change
   4. User can adjust panel width and height and the cloth mesh resizes accordingly
   5. User can select a geometry preset (flag, banner, draped panel) and the cloth shape changes
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 02-01-PLAN.md — Implement useFrame wave loop in ClothMesh + lift state to App + wire Scene props
+- [ ] 02-02-PLAN.md — Build ControlPanel component with sliders and preset selector, wire to App
+- [ ] 02-03-PLAN.md — Visual verification of complete Phase 2 (checkpoint)
 
 ### Phase 3: Material and Lighting Controls
 **Goal**: Users can tune every visual property of the cloth — color, surface finish, fabric pattern, and lighting — through a labeled control panel with a reset button
@@ -74,6 +78,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Renderer Foundation | 1/1 | Complete   | 2026-03-20 |
-| 2. Cloth Physics and Geometry | 0/TBD | Not started | - |
+| 2. Cloth Physics and Geometry | 0/3 | Not started | - |
 | 3. Material and Lighting Controls | 0/TBD | Not started | - |
 | 4. URL Persistence | 0/TBD | Not started | - |
