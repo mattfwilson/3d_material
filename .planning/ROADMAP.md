@@ -45,7 +45,7 @@ Plans:
 **Plans**: 3 plans
 Plans:
 - [x] 02-01-PLAN.md — Implement useFrame wave loop in ClothMesh + lift state to App + wire Scene props
-- [ ] 02-02-PLAN.md — Build ControlPanel component with sliders and preset selector, wire to App
+- [x] 02-02-PLAN.md — Build ControlPanel component with sliders and preset selector, wire to App
 - [ ] 02-03-PLAN.md — Visual verification of complete Phase 2 (checkpoint)
 
 ### Phase 3: Material and Lighting Controls
@@ -78,6 +78,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Renderer Foundation | 1/1 | Complete   | 2026-03-20 |
-| 2. Cloth Physics and Geometry | 1/3 | In Progress|  |
+| 2. Cloth Physics and Geometry | 2/3 | In Progress|  |
 | 3. Material and Lighting Controls | 0/TBD | Not started | - |
 | 4. URL Persistence | 0/TBD | Not started | - |
