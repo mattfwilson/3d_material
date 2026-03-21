@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Scene } from './components/Scene'
+import { ControlPanel } from './components/ControlPanel'
 
 type Preset = 'flag' | 'banner' | 'draped'
 
@@ -26,15 +27,6 @@ export default function App() {
     setHeight(PRESET_DIMENSIONS[p].height)
   }
 
-  // Expose setters for Plan 02 ControlPanel wiring
-  void setFrequency
-  void setAmplitude
-  void setFlutterSpeed
-  void setWindDirection
-  void setCreaseDepth
-  void preset
-  void handlePresetChange
-
   return (
     <div className="flex w-screen h-screen bg-[#111111]">
       <Canvas className="flex-1" dpr={[1, 2]} camera={{ position: [0, 1, 4], fov: 50 }}>
@@ -49,6 +41,16 @@ export default function App() {
           creaseDepth={creaseDepth}
         />
       </Canvas>
+      <ControlPanel
+        frequency={frequency} onFrequencyChange={setFrequency}
+        amplitude={amplitude} onAmplitudeChange={setAmplitude}
+        flutterSpeed={flutterSpeed} onFlutterSpeedChange={setFlutterSpeed}
+        windDirection={windDirection} onWindDirectionChange={setWindDirection}
+        width={width} onWidthChange={setWidth}
+        height={height} onHeightChange={setHeight}
+        creaseDepth={creaseDepth} onCreaseDepthChange={setCreaseDepth}
+        preset={preset} onPresetChange={handlePresetChange}
+      />
     </div>
   )
 }
