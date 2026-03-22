@@ -1,7 +1,9 @@
-import { useState, Suspense } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Scene } from './components/Scene'
 import { ControlPanel } from './components/ControlPanel'
+import { encode, decode } from './utils/urlCodec'
+import type { AppState } from './utils/urlCodec'
 
 type Preset = 'flag' | 'banner' | 'draped'
 type WeavePreset = 'silk' | 'denim' | 'canvas'
@@ -62,6 +64,69 @@ export default function App() {
   const [weaveAngle, setWeaveAngle] = useState(DEFAULTS.weaveAngle)
   const [hdriPreset, setHdriPreset] = useState<HdriPreset>(DEFAULTS.hdriPreset)
   const [envIntensity, setEnvIntensity] = useState(DEFAULTS.envIntensity)
+
+  // Debounce ref for URL write effect
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Mount-time URL read — D-08: write defaults if no hash, D-11: silent fallback on corrupt hash
+  useEffect(() => {
+    const raw = window.location.hash.slice(1) // strip leading '#'
+    const stateParam = new URLSearchParams(raw).get('state')
+    if (stateParam !== null) {
+      const decoded = decode(stateParam)
+      if (decoded !== null) {
+        // Hydrate all 19 state values from decoded URL
+        if (decoded.frequency !== undefined) setFrequency(decoded.frequency)
+        if (decoded.amplitude !== undefined) setAmplitude(decoded.amplitude)
+        if (decoded.flutterSpeed !== undefined) setFlutterSpeed(decoded.flutterSpeed)
+        if (decoded.windDirection !== undefined) setWindDirection(decoded.windDirection)
+        if (decoded.width !== undefined) setWidth(decoded.width)
+        if (decoded.height !== undefined) setHeight(decoded.height)
+        if (decoded.creaseDepth !== undefined) setCreaseDepth(decoded.creaseDepth)
+        if (decoded.preset !== undefined) setPreset(decoded.preset)
+        if (decoded.hue !== undefined) setHue(decoded.hue)
+        if (decoded.saturation !== undefined) setSaturation(decoded.saturation)
+        if (decoded.lightness !== undefined) setLightness(decoded.lightness)
+        if (decoded.roughness !== undefined) setRoughness(decoded.roughness)
+        if (decoded.sheen !== undefined) setSheen(decoded.sheen)
+        if (decoded.weavePreset !== undefined) setWeavePreset(decoded.weavePreset)
+        if (decoded.weaveScale !== undefined) setWeaveScale(decoded.weaveScale)
+        if (decoded.weaveDepth !== undefined) setWeaveDepth(decoded.weaveDepth)
+        if (decoded.weaveAngle !== undefined) setWeaveAngle(decoded.weaveAngle)
+        if (decoded.hdriPreset !== undefined) setHdriPreset(decoded.hdriPreset)
+        if (decoded.envIntensity !== undefined) setEnvIntensity(decoded.envIntensity)
+      }
+      // If decoded is null: silent fallback — keep defaults (D-11)
+    } else {
+      // No state param: fresh page load — write defaults to URL immediately (D-08)
+      const encoded = encode(DEFAULTS as AppState)
+      history.replaceState(null, '', `#state=${encoded}`)
+    }
+  }, [])
+
+  // Debounced URL write — updates hash on every state change with 400ms delay (D-05, D-06, D-07)
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => {
+      const encoded = encode({
+        frequency, amplitude, flutterSpeed, windDirection,
+        width, height, creaseDepth, preset,
+        hue, saturation, lightness, roughness, sheen,
+        weavePreset, weaveScale, weaveDepth, weaveAngle,
+        hdriPreset, envIntensity,
+      })
+      history.replaceState(null, '', `#state=${encoded}`)
+    }, 400)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [
+    frequency, amplitude, flutterSpeed, windDirection,
+    width, height, creaseDepth, preset,
+    hue, saturation, lightness, roughness, sheen,
+    weavePreset, weaveScale, weaveDepth, weaveAngle,
+    hdriPreset, envIntensity,
+  ])
 
   const handlePresetChange = (p: Preset) => {
     setPreset(p)
