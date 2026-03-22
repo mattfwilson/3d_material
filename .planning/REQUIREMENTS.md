@@ -38,7 +38,7 @@
 
 ### Core UX
 
-- [ ] **UX-01**: User can copy a shareable URL that restores the exact material state
+- [x] **UX-01**: User can copy a shareable URL that restores the exact material state
 - [x] **UX-02**: Opening a shared URL reproduces the exact cloth configuration
 - [x] **UX-03**: User can reset all parameters to defaults with a single button
 - [x] **UX-04**: All sliders display visible parameter labels and current values
@@ -102,7 +102,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LGHT-02 | Phase 3 | Complete |
 | UX-03 | Phase 3 | Complete |
 | UX-04 | Phase 3 | Complete |
-| UX-01 | Phase 4 | Pending |
+| UX-01 | Phase 4 | Complete |
 | UX-02 | Phase 4 | Complete |
 
 **Coverage:**
