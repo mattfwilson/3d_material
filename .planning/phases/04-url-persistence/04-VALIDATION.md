@@ -2,8 +2,8 @@
 phase: 4
 slug: url-persistence
 status: draft
-nyquist_compliant: false
-wave_0_complete: false
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-03-22
 ---
 
@@ -38,22 +38,22 @@ created: 2026-03-22
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 4-01-01 | 01 | 0 | UX-01, UX-02 | unit | `npx vitest run src/utils/urlCodec.test.ts` | ❌ W0 | ⬜ pending |
-| 4-01-02 | 01 | 1 | UX-01, UX-02 | unit | `npx vitest run src/utils/urlCodec.test.ts` | ✅ W0 | ⬜ pending |
-| 4-01-03 | 01 | 1 | UX-01 | unit | `npx vitest run src/App.test.tsx` | ❌ W0 | ⬜ pending |
-| 4-01-04 | 01 | 1 | UX-01 | unit | `npx vitest run src/components/ControlPanel.test.tsx` | ✅ | ⬜ pending |
-| 4-01-05 | 01 | 2 | UX-01, UX-02 | integration | `npx vitest run` | ✅ | ⬜ pending |
+| 4-01-01 | 01 | 0 | UX-02 | unit | `npx vitest run src/utils/urlCodec.test.ts` | created by 04-01 Task 1 (TDD RED) | pending |
+| 4-02-01 | 02 | 0 | UX-02 | unit | `npx vitest run src/App.test.tsx` | created by 04-02 Task 1 | pending |
+| 4-02-02 | 02 | 1 | UX-02 | unit | `npx vitest run src/App.test.tsx` | created by 04-02 Task 1 | pending |
+| 4-02-03 | 02 | 1 | UX-01 | unit | `npx vitest run src/components/ControlPanel.test.tsx` | exists (add describe block) | pending |
+| 4-03-01 | 03 | 2 | UX-01, UX-02 | integration | `npx vitest run` | all files exist | pending |
 
-*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+*Status: pending / green / red / flaky*
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] `src/utils/urlCodec.test.ts` — stubs for UX-01, UX-02 codec round-trip
-- [ ] `src/App.test.tsx` — mount hydration test stub (with `window.location` mock via `Object.defineProperty`)
+- [x] `src/utils/urlCodec.test.ts` — created by Plan 04-01 Task 1 (TDD RED phase) — covers UX-02 codec round-trip, corrupt input, enum mapping, length
+- [x] `src/App.test.tsx` — created by Plan 04-02 Task 1 — covers UX-02 mount-time hash hydration (with `window.location` mock via `Object.defineProperty` and `history.replaceState` spy)
 
-*Note: `src/components/ControlPanel.test.tsx` exists — add new `describe` block for Share section UX-01 tests.*
+*Note: `src/components/ControlPanel.test.tsx` exists — add new `describe` block for Share section UX-01 tests in Plan 04-02 Task 3.*
 
 ---
 
@@ -69,11 +69,11 @@ created: 2026-03-22
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 5s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 5s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved (Wave 0 gaps closed by Plan 04-01 Task 1 + Plan 04-02 Task 1)
