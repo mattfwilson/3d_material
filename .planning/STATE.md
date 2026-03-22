@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 04-url-persistence-04-01-PLAN.md
-last_updated: "2026-03-22T06:17:44.459Z"
+stopped_at: Completed 04-url-persistence-04-02-PLAN.md
+last_updated: "2026-03-22T06:22:17.303Z"
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
 ---
 
 # Project State
@@ -24,7 +24,7 @@ See: .planning/PROJECT.md (updated 2026-03-20)
 ## Current Position
 
 Phase: 04 (url-persistence) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 
 ## Performance Metrics
 
@@ -55,6 +55,7 @@ Plan: 2 of 3
 | Phase 03-material-and-lighting-controls P02 | 2 | 2 tasks | 2 files |
 | Phase 03-material-and-lighting-controls P03 | 1 | 1 tasks | 0 files |
 | Phase 04-url-persistence P01 | 2 | 1 tasks | 2 files |
+| Phase 04-url-persistence P02 | 157 | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,8 @@ Recent decisions affecting current work:
 - [Phase 03-material-and-lighting-controls]: Phase 3 complete — all 5 success criteria verified by user in browser
 - [Phase 04-url-persistence]: urlCodec: Float32Array at offset 1 violates 4-byte alignment — use separate Float32Array and copy bytes via Uint8Array.set() into the buffer
 - [Phase 04-url-persistence]: urlCodec: decode('') needs explicit bytes.length < 5 guard since atob('') succeeds in jsdom and would return zeroed state instead of null
+- [Phase 04-url-persistence]: history.replaceState used (not pushState) to avoid back-button accumulation; mount effect populates URL immediately on fresh load (D-08)
+- [Phase 04-url-persistence]: ControlPanel Share button reads window.location.href at click time (not passed as prop from App), avoiding stale URL pitfall
 
 ### Pending Todos
 
@@ -98,6 +101,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-22T06:17:44.455Z
-Stopped at: Completed 04-url-persistence-04-01-PLAN.md
+Last session: 2026-03-22T06:22:17.300Z
+Stopped at: Completed 04-url-persistence-04-02-PLAN.md
 Resume file: None

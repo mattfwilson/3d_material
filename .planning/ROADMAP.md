@@ -76,7 +76,7 @@ Plans:
 **Plans**: 3 plans
 Plans:
 - [x] 04-01-PLAN.md — TDD binary URL codec: encode/decode 19 parameters as float32 + version byte + base64url
-- [ ] 04-02-PLAN.md — Wire URL persistence into App.tsx + Share button in ControlPanel
+- [x] 04-02-PLAN.md — Wire URL persistence into App.tsx + Share button in ControlPanel
 - [ ] 04-03-PLAN.md — Visual verification of complete Phase 4 (checkpoint)
 
 ## Progress
@@ -89,4 +89,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Renderer Foundation | 1/1 | Complete   | 2026-03-20 |
 | 2. Cloth Physics and Geometry | 3/4 | In Progress|  |
 | 3. Material and Lighting Controls | 2/3 | In Progress|  |
-| 4. URL Persistence | 1/3 | In Progress|  |
+| 4. URL Persistence | 2/3 | In Progress|  |
