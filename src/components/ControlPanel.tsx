@@ -26,6 +26,9 @@ interface ControlPanelProps {
   weaveAngle: number; onWeaveAngleChange: (v: number) => void
   hdriPreset: HdriPreset; onHdriPresetChange: (p: HdriPreset) => void
   envIntensity: number; onEnvIntensityChange: (v: number) => void
+  // Phase 5 — Wind
+  turbulenceIntensity: number; onTurbulenceIntensityChange: (v: number) => void
+  windSpeed: number; onWindSpeedChange: (v: number) => void
   onResetAll: () => void
 }
 
@@ -37,15 +40,16 @@ interface SliderProps {
   step: number
   format: (v: number) => string
   unit?: string
+  valueClassName?: string
   onChange: (v: number) => void
 }
 
-function Slider({ label, value, min, max, step, format, unit = '', onChange }: SliderProps) {
+function Slider({ label, value, min, max, step, format, unit = '', valueClassName, onChange }: SliderProps) {
   return (
     <label className="flex flex-col gap-1">
       <div className="flex justify-between text-xs text-neutral-400">
         <span>{label}</span>
-        <span>{`${format(value)}${unit}`}</span>
+        <span className={valueClassName}>{`${format(value)}${unit}`}</span>
       </div>
       <input
         type="range"
@@ -188,6 +192,27 @@ export function ControlPanel(props: ControlPanelProps) {
           />
           <Slider label="Env Intensity" value={props.envIntensity} min={0} max={3} step={0.05}
             format={v => v.toFixed(2)} unit={'\u00d7'} onChange={props.onEnvIntensityChange} />
+        </div>
+      </section>
+      <section>
+        <h2 className="text-base font-semibold text-white mb-4">Wind</h2>
+        <div className="flex flex-col gap-2">
+          <Slider
+            label="Turbulence"
+            value={props.turbulenceIntensity}
+            min={0} max={2} step={0.01}
+            format={v => v.toFixed(2)}
+            valueClassName={props.turbulenceIntensity > 1.0 ? 'text-orange-400' : undefined}
+            onChange={props.onTurbulenceIntensityChange}
+          />
+          <Slider
+            label="Wind Speed"
+            value={props.windSpeed}
+            min={0.1} max={3} step={0.05}
+            format={v => v.toFixed(2)}
+            unit={'\u00d7'}
+            onChange={props.onWindSpeedChange}
+          />
         </div>
       </section>
       <section>

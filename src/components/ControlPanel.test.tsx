@@ -27,6 +27,9 @@ const DEFAULT_PANEL_PROPS = {
   weaveAngle: 0, onWeaveAngleChange: vi.fn(),
   hdriPreset: 'studio' as HdriPreset, onHdriPresetChange: vi.fn(),
   envIntensity: 1.0, onEnvIntensityChange: vi.fn(),
+  // Phase 5 — Wind
+  turbulenceIntensity: 0.3, onTurbulenceIntensityChange: vi.fn(),
+  windSpeed: 1.0, onWindSpeedChange: vi.fn(),
   onResetAll: vi.fn(),
 }
 
@@ -35,10 +38,10 @@ beforeEach(() => {
 })
 
 describe('ControlPanel rendering', () => {
-  it('renders 16 slider inputs', () => {
+  it('renders 18 slider inputs', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
     const sliders = screen.getAllByRole('slider')
-    expect(sliders).toHaveLength(16)
+    expect(sliders).toHaveLength(18)
   })
 
   it('renders 3 preset buttons with text "Flag", "Banner", "Draped"', () => {
@@ -199,6 +202,44 @@ describe('Phase 3 rendering', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} hdriPreset="studio" />)
     expect(screen.getByRole('button', { name: 'Studio' })).toHaveAttribute('data-active', 'true')
     expect(screen.getByRole('button', { name: 'Warm' })).toHaveAttribute('data-active', 'false')
+  })
+})
+
+describe('Phase 5 Wind section', () => {
+  it('renders Wind section heading', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByText('Wind')).toBeInTheDocument()
+  })
+
+  it('renders Turbulence slider with label', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByText('Turbulence')).toBeInTheDocument()
+  })
+
+  it('renders Wind Speed slider with label', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByText('Wind Speed')).toBeInTheDocument()
+  })
+
+  it('Turbulence value is orange when intensity > 1.0', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} turbulenceIntensity={1.5} />)
+    const valueSpan = screen.getByText('1.50')
+    expect(valueSpan.className).toContain('text-orange-400')
+  })
+
+  it('Turbulence value is not orange when intensity <= 1.0', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} turbulenceIntensity={0.5} />)
+    const valueSpan = screen.getByText('0.50')
+    expect(valueSpan.className || '').not.toContain('text-orange-400')
+  })
+
+  it('Turbulence slider calls onTurbulenceIntensityChange', () => {
+    const onChange = vi.fn()
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} onTurbulenceIntensityChange={onChange} />)
+    const sliders = screen.getAllByRole('slider')
+    // Turbulence is the 17th slider (0-indexed: 16)
+    fireEvent.change(sliders[16], { target: { value: '0.75' } })
+    expect(onChange).toHaveBeenCalledWith(0.75)
   })
 })
 
