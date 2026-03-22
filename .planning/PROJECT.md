@@ -21,17 +21,16 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 
 ### Validated
 
-(None yet — ship to validate)
+- [x] Real-time 3D cloth/flag preview in the browser (WebGL) — Validated in Phase 1: scaffold-and-three-js-setup
+- [x] Motion/physics controls: wave frequency, amplitude, flutter, wind direction — Validated in Phase 2: cloth-physics-and-geometry
+- [x] Geometry controls: panel dimensions, shape, creases — Validated in Phase 2: cloth-physics-and-geometry
+- [x] Sliders-and-controls UI — no code required (motion + geometry controls) — Validated in Phase 2: cloth-physics-and-geometry
 
 ### Active
 
-- [ ] Real-time 3D cloth/flag preview in the browser (WebGL)
-- [ ] Motion/physics controls: wave frequency, amplitude, flutter, wind direction
 - [ ] Visual appearance controls: color, texture, sheen, transparency, pattern
-- [ ] Geometry controls: panel dimensions, shape, creases
 - [ ] Lighting/shader controls: specularity, normal mapping, subsurface scattering
 - [ ] Shareable URL that encodes the full material definition
-- [ ] Sliders-and-controls UI — no code required
 
 ### Out of Scope
 
@@ -63,4 +62,4 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 | Sliders-only editing | Motion designer audience — accessibility over power | — Pending |
 
 ---
-*Last updated: 2026-03-20 after milestone v1.0 started*
+*Last updated: 2026-03-21 — Phase 2 complete: cloth animation + geometry/motion controls + 27/27 tests passing*
