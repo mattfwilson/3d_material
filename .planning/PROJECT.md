@@ -8,14 +8,15 @@ A browser-based tool for motion designers to create and edit procedurally-define
 
 A motion designer can open the tool, dial in a convincing animated cloth material with no code, and instantly share it with a colleague or client via link.
 
-## Current Milestone: v1.0 Core Editor
+## Current Milestone: v1.1 Fabric Realism
 
-**Goal:** Ship a fully functional browser-based cloth material editor with real-time 3D preview, all motion/visual/geometry/lighting controls, and shareable URL.
+**Goal:** Make fabric feel physically convincing — turbulent wind simulation, fabric-type presets with per-material physics and visual shading, and shader realism that matches each fabric's character.
 
 **Target features:**
-- Real-time animated cloth/flag WebGL canvas with orbit controls
-- Motion, visual, geometry, and lighting sliders
-- Shareable URL encoding full material state
+- Noise-based turbulent wind physics (sporadic, natural motion — not sine waves)
+- Fabric presets: Silk, Denim, Canvas, Velvet (tuned physics + shader per type)
+- Fabric-specific physics properties: stiffness, weight, damping
+- Shader realism per fabric type: silk sheen, denim weave, velvet nap
 
 ## Requirements
 
@@ -35,6 +36,13 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 
 - [x] Shareable URL that encodes the full material definition — Validated in Phase 4: url-persistence
 
+### Active
+
+- [ ] Noise-based turbulent wind physics replacing deterministic sine wave
+- [ ] Fabric presets: Silk, Denim, Canvas, Velvet
+- [ ] Per-fabric physics properties: stiffness, weight, damping
+- [ ] Per-fabric shader realism: silk sheen, denim weave texture, velvet nap
+
 ### Out of Scope
 
 - Code/shader editor — UI-only for v1; power-user editing deferred
@@ -42,6 +50,7 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 - File export (JSON, GLTF) — shareable URL is sufficient for v1
 - Game engine integration — motion designer audience, not game devs
 - Mobile / touch — web desktop-first
+- Non-fabric materials (wood, metal, stone) — fabric-first for v1.1
 
 ## Context
 
@@ -64,5 +73,22 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 | URL encoding for persistence | Shareable without accounts or backend | — Pending |
 | Sliders-only editing | Motion designer audience — accessibility over power | — Pending |
 
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd:transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd:complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
 ---
-*Last updated: 2026-03-22 — Phase 4 complete: URL persistence (binary base64url codec, App mount-time hydration, debounced hash writes, Share button) + 73/73 tests passing. All v1.0 requirements validated.*
+*Last updated: 2026-03-22 — Milestone v1.1 Fabric Realism started. All v1.0 requirements validated. Active requirements set for turbulent physics, fabric presets, per-fabric physics/shading.*
