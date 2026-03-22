@@ -20,19 +20,19 @@ function ClothMeshHarness(props: typeof DEFAULT_PROPS) {
 }
 
 describe('ClothMesh wave animation', () => {
-  it('vertices have non-zero Y displacement after 5 frames', async () => {
+  it('vertices have non-zero Z displacement after 5 frames', async () => {
     const renderer = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} amplitude={0.15} frequency={2} flutterSpeed={1} />
     )
     await renderer.advanceFrames(5, 0.016)
     const mesh = renderer.scene.findByType('Mesh')
     const pos = mesh.instance.geometry.attributes.position
-    const hasDisplacement = Array.from({ length: pos.count }, (_, i) => pos.getY(i))
-      .some(y => Math.abs(y) > 0.001)
+    const hasDisplacement = Array.from({ length: pos.count }, (_, i) => pos.getZ(i))
+      .some(z => Math.abs(z) > 0.001)
     expect(hasDisplacement).toBe(true)
   })
 
-  it('left-edge vertices (x <= -halfWidth + EPSILON) remain at Y=0 and Z=0', async () => {
+  it('left-edge vertices (x <= -halfWidth + EPSILON) remain pinned at Z=0', async () => {
     const renderer = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} amplitude={0.5} />
     )
@@ -46,7 +46,7 @@ describe('ClothMesh wave animation', () => {
     for (let i = 0; i < pos.count; i++) {
       const rx = pos.getX(i)
       if (rx <= -halfWidth + EPSILON) {
-        if (Math.abs(pos.getY(i)) > 0.001 || Math.abs(pos.getZ(i)) > 0.001) {
+        if (Math.abs(pos.getZ(i)) > 0.001) {
           allPinned = false
           break
         }
@@ -55,14 +55,14 @@ describe('ClothMesh wave animation', () => {
     expect(allPinned).toBe(true)
   })
 
-  it('higher amplitude produces larger max Y displacement', async () => {
+  it('higher amplitude produces larger max Z displacement', async () => {
     const rendererLow = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} amplitude={0.1} />
     )
     await rendererLow.advanceFrames(5, 0.016)
     const meshLow = rendererLow.scene.findByType('Mesh')
     const posLow = meshLow.instance.geometry.attributes.position
-    const maxLow = Math.max(...Array.from({ length: posLow.count }, (_, i) => Math.abs(posLow.getY(i))))
+    const maxLow = Math.max(...Array.from({ length: posLow.count }, (_, i) => Math.abs(posLow.getZ(i))))
 
     const rendererHigh = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} amplitude={0.4} />
@@ -70,7 +70,7 @@ describe('ClothMesh wave animation', () => {
     await rendererHigh.advanceFrames(5, 0.016)
     const meshHigh = rendererHigh.scene.findByType('Mesh')
     const posHigh = meshHigh.instance.geometry.attributes.position
-    const maxHigh = Math.max(...Array.from({ length: posHigh.count }, (_, i) => Math.abs(posHigh.getY(i))))
+    const maxHigh = Math.max(...Array.from({ length: posHigh.count }, (_, i) => Math.abs(posHigh.getZ(i))))
 
     expect(maxHigh).toBeGreaterThan(maxLow)
   })
@@ -82,7 +82,7 @@ describe('ClothMesh wave animation', () => {
     await rendererLow.advanceFrames(5, 0.016)
     const meshLow = rendererLow.scene.findByType('Mesh')
     const posLow = meshLow.instance.geometry.attributes.position
-    const yValuesLow = Array.from({ length: posLow.count }, (_, i) => posLow.getY(i))
+    const zValuesLow = Array.from({ length: posLow.count }, (_, i) => posLow.getZ(i))
 
     const rendererHigh = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} frequency={6} />
@@ -90,10 +90,10 @@ describe('ClothMesh wave animation', () => {
     await rendererHigh.advanceFrames(5, 0.016)
     const meshHigh = rendererHigh.scene.findByType('Mesh')
     const posHigh = meshHigh.instance.geometry.attributes.position
-    const yValuesHigh = Array.from({ length: posHigh.count }, (_, i) => posHigh.getY(i))
+    const zValuesHigh = Array.from({ length: posHigh.count }, (_, i) => posHigh.getZ(i))
 
-    // Patterns should differ (different frequency means different vertex Y values)
-    const isDifferent = yValuesLow.some((v, i) => Math.abs(v - yValuesHigh[i]) > 0.001)
+    // Patterns should differ (different frequency means different vertex Z values)
+    const isDifferent = zValuesLow.some((v, i) => Math.abs(v - zValuesHigh[i]) > 0.001)
     expect(isDifferent).toBe(true)
   })
 
@@ -104,7 +104,7 @@ describe('ClothMesh wave animation', () => {
     await rendererZero.advanceFrames(5, 0.016)
     const meshZero = rendererZero.scene.findByType('Mesh')
     const posZero = meshZero.instance.geometry.attributes.position
-    const yZero = Array.from({ length: posZero.count }, (_, i) => posZero.getY(i))
+    const zZero = Array.from({ length: posZero.count }, (_, i) => posZero.getZ(i))
 
     const rendererNinety = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} windDirection={90} />
@@ -112,9 +112,9 @@ describe('ClothMesh wave animation', () => {
     await rendererNinety.advanceFrames(5, 0.016)
     const meshNinety = rendererNinety.scene.findByType('Mesh')
     const posNinety = meshNinety.instance.geometry.attributes.position
-    const yNinety = Array.from({ length: posNinety.count }, (_, i) => posNinety.getY(i))
+    const zNinety = Array.from({ length: posNinety.count }, (_, i) => posNinety.getZ(i))
 
-    const isDifferent = yZero.some((v, i) => Math.abs(v - yNinety[i]) > 0.001)
+    const isDifferent = zZero.some((v, i) => Math.abs(v - zNinety[i]) > 0.001)
     expect(isDifferent).toBe(true)
   })
 
@@ -149,11 +149,11 @@ describe('ClothMesh wave animation', () => {
     expect(testVertexIdx).toBeGreaterThanOrEqual(0)
 
     const rx = pos.getX(testVertexIdx)
-    const actualY = pos.getY(testVertexIdx)  // actual with flutterSpeed=1
+    const actualZ = pos.getZ(testVertexIdx)  // actual with flutterSpeed=1
 
-    // The actual Y is sin(rx * 2 + t) * 0.15 for some t
+    // The actual Z is sin(rx * 2 + t) * 0.15 for some t
     // If flutterSpeed were 3, at same t the value would be sin(rx * 2 + 3*t) * 0.15
-    // Recover t from actual: t = arcsin(actualY / 0.15) - rx * 2
+    // Recover t from actual: t = arcsin(actualZ / 0.15) - rx * 2
     // Then compute what flutterSpeed=3 would produce at same clock time
     // Instead, verify analytically: sin(rx*2 + t) != sin(rx*2 + 3*t) for t != 0
     // and both amplitudes != 0 means waves are at different phases
@@ -167,12 +167,12 @@ describe('ClothMesh wave animation', () => {
     // They should produce different values (phase difference of 0.16 radians)
     expect(Math.abs(expectedSlow - expectedFast)).toBeGreaterThan(0.001)
     // And the actual value matches the expected slow value (implementation is correct)
-    expect(Math.abs(actualY - expectedSlow)).toBeLessThan(0.02)
+    expect(Math.abs(actualZ - expectedSlow)).toBeLessThan(0.02)
   })
 
   it('non-zero creaseDepth produces non-zero Z displacement near center, zero Z at edges', async () => {
     const renderer = await ReactThreeTestRenderer.create(
-      <ClothMeshHarness {...DEFAULT_PROPS} creaseDepth={0.3} />
+      <ClothMeshHarness {...DEFAULT_PROPS} creaseDepth={0.3} amplitude={0} />
     )
     await renderer.advanceFrames(5, 0.016)
     const mesh = renderer.scene.findByType('Mesh')
