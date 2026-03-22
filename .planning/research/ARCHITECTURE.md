@@ -1,339 +1,465 @@
-# Architecture Patterns
+# Architecture Research
 
-**Domain:** Browser-based real-time 3D cloth/flag material editor
-**Researched:** 2026-03-19
-**Confidence:** HIGH (Three.js official docs + MDN + direct API verification)
-
----
-
-## Recommended Architecture
-
-A single-page application split into four distinct layers that communicate through a shared **Material State** object. The rendering layer owns the animation loop; the UI layer reads from and writes to state; the physics layer runs inside the render loop; the persistence layer reads/writes the URL on state changes.
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  Browser SPA                                                    │
-│                                                                 │
-│  ┌──────────────┐       ┌───────────────────────────────────┐  │
-│  │  Control UI  │──────▶│         Material State            │  │
-│  │  (lil-gui or │◀──────│  { physics, visual, geometry,     │  │
-│  │   custom     │       │    lighting }                     │  │
-│  │   sliders)   │       └───────────┬───────────────────────┘  │
-│  └──────────────┘                   │                           │
-│                                     │                           │
-│  ┌──────────────┐       ┌───────────▼───────────────────────┐  │
-│  │  URL Manager │◀──────│         Render Engine             │  │
-│  │  (hash/query │       │  ┌─────────────────────────────┐  │  │
-│  │   params)    │       │  │  Scene / Camera / Renderer  │  │  │
-│  └──────────────┘       │  ├─────────────────────────────┤  │  │
-│                          │  │  Cloth Mesh                 │  │  │
-│                          │  │  (PlaneGeometry, subdivided)│  │  │
-│                          │  ├─────────────────────────────┤  │  │
-│                          │  │  Physics Simulation         │  │  │
-│                          │  │  (Verlet integration,       │  │  │
-│                          │  │   mass-spring constraints)  │  │  │
-│                          │  ├─────────────────────────────┤  │  │
-│                          │  │  Material (MeshPhysical)    │  │  │
-│                          │  ├─────────────────────────────┤  │  │
-│                          │  │  Lighting + Environment     │  │  │
-│                          │  │  (RoomEnvironment IBL)      │  │  │
-│                          │  └─────────────────────────────┘  │  │
-│                          └───────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
-```
+**Domain:** Browser-based 3D cloth material editor — fabric realism milestone (v1.1)
+**Researched:** 2026-03-22
+**Confidence:** HIGH (existing codebase read directly; all libraries verified via official sources)
 
 ---
 
-## Component Boundaries
+## Context: What Already Exists
 
-| Component | Responsibility | Communicates With |
-|-----------|---------------|-------------------|
-| **Material State** | Single source of truth: all parameter values (physics, visual, geometry, lighting). Plain JS object, no framework needed. | Written by Control UI; read by Render Engine and URL Manager |
-| **Control UI** | Renders sliders/controls, captures user input, writes parameter changes to Material State | Material State (writes); URL Manager (indirectly, via state) |
-| **Render Engine** | Owns Three.js scene, camera, renderer, animation loop. Reads Material State every frame to drive cloth mesh + material uniforms | Material State (reads); Physics Simulation (owns/calls) |
-| **Cloth Mesh** | Subdivided PlaneGeometry with DynamicDrawUsage position buffer. Vertex positions updated each frame by physics. | Physics Simulation (writes positions); Render Engine (owns mesh) |
-| **Physics Simulation** | Verlet integration + mass-spring constraint solver. Runs inside render loop tick. Reads wind/frequency/amplitude from Material State. | Material State (reads params); Cloth Mesh (writes vertices) |
-| **Material Layer** | Three.js MeshPhysicalMaterial configured from Material State visual/lighting params. Rebuilt or property-patched on state change. | Material State (reads); Render Engine (owns material ref) |
-| **URL Manager** | Serializes Material State to URL hash or query string on change; deserializes on page load. | Material State (reads/writes) |
+The existing architecture is well-understood from source inspection. These facts drive all integration decisions.
+
+| Component | Current State | Integration Touch Points |
+|-----------|--------------|--------------------------|
+| `App.tsx` | Owns all state as 19 flat `useState` calls; writes URL on every change (400ms debounce) | Add fabricType + 3 physics params as new state; extend URL codec |
+| `ClothMesh.tsx` | CPU loop in `useFrame`; wind formula: `Math.sin(sample * frequency + t) * amplitude` | The sine formula line is the surgical replacement point for noise-based turbulence |
+| `useWeaveTexture.ts` | Returns `DataTexture` via `useMemo`; sine warp+weft normal map | Extended with per-fabric cases; velvet needs noise-based normal generation |
+| `urlCodec.ts` | Binary float32 base64url; version byte at offset 0; currently v1, 19 floats | Increment version byte to v2; append 4 new float slots |
+| `Scene.tsx` | Wires geometryRef + material to ClothMesh; sets up HDRI environment | Receives new props; passes fabricType + physics params through |
+| `ControlPanel.tsx` | Flat slider list, one section per domain | Add fabric preset picker section + 3 physics sliders |
+
+---
+
+## System Overview
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                      App.tsx  (State Owner)                          │
+│  useState x23: physics, geometry, visual, fabricType, fabricPhysics  │
+│  URL codec read/write (debounced 400ms)                              │
+└────────────┬──────────────────────────────┬─────────────────────────┘
+             │ props                         │ props
+             ▼                              ▼
+┌──────────────────────┐     ┌───────────────────────────────────────┐
+│  ControlPanel.tsx    │     │           Canvas (R3F)                 │
+│  All sliders         │     │  ┌─────────────────────────────────┐  │
+│                      │     │  │         Scene.tsx                │  │
+│  NEW: FabricPreset   │     │  │  HDRI, Camera, ClothMesh         │  │
+│       picker         │     │  └──────────┬──────────────────────┘  │
+│  NEW: Stiffness /    │     │             │                          │
+│       Weight /       │     │  ┌──────────▼──────────────────────┐  │
+│       Damping sliders│     │  │       ClothMesh.tsx              │  │
+└──────────────────────┘     │  │                                  │  │
+                             │  │  MODIFIED: noise wind formula    │  │
+                             │  │  NEW: stiffness/weight/damping   │  │
+                             │  │  NEW: conditional material       │  │
+                             │  └──────────┬──────────────────────┘  │
+                             │             │                          │
+                             │  ┌──────────▼──────────────────────┐  │
+                             │  │  useWeaveTexture.ts (extended)   │  │
+                             │  │  Silk/Denim/Canvas/Velvet cases  │  │
+                             │  └─────────────────────────────────┘  │
+                             └───────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│                  New Pure Modules (no React)                          │
+│  src/physics/windNoise.ts    — simplex-noise 3D sampler               │
+│  src/presets/fabricPresets.ts — typed preset definitions              │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### Component Responsibilities
+
+| Component | Responsibility | New vs Modified |
+|-----------|---------------|-----------------|
+| `App.tsx` | State owner; URL encode/decode; preset handlers | MODIFIED — add fabricType + 3 physics params |
+| `ControlPanel.tsx` | All user controls; fabric preset picker | MODIFIED — new fabric section |
+| `Scene.tsx` | R3F scene graph; props pass-through | MODIFIED — new props forwarded |
+| `ClothMesh.tsx` | CPU vertex loop; material assignment | MODIFIED — wind formula + physics + material switch |
+| `useWeaveTexture.ts` | Per-fabric normal map DataTexture | MODIFIED — add velvet + refine silk case |
+| `windNoise.ts` | Noise sampler returning turbulent force scalar | NEW |
+| `fabricPresets.ts` | Typed definitions: physics + shader params per fabric | NEW |
+| `urlCodec.ts` | Binary encode/decode of all serializable params | MODIFIED — v2 format |
+
+---
+
+## Recommended Project Structure
+
+```
+src/
+├── components/
+│   ├── ClothMesh.tsx        # MODIFIED
+│   ├── ControlPanel.tsx     # MODIFIED
+│   └── Scene.tsx            # MODIFIED
+├── hooks/
+│   └── useWeaveTexture.ts   # MODIFIED — add velvet case
+├── physics/
+│   └── windNoise.ts         # NEW — simplex-noise 3D sampler, pure function
+├── presets/
+│   └── fabricPresets.ts     # NEW — FabricType + FABRIC_PRESETS constant
+├── utils/
+│   └── urlCodec.ts          # MODIFIED — v2 codec
+└── App.tsx                  # MODIFIED
+```
+
+### Structure Rationale
+
+- **physics/**: Isolates noise math from React; pure functions are easy to unit test in isolation from the render loop
+- **presets/**: Single source of truth for all per-fabric defaults; both App.tsx (handler) and ControlPanel.tsx (UI display) import from here — no duplication
+- **hooks/**: Keeps texture generation out of ClothMesh; `useMemo` re-runs only when fabricType or texture params change
+
+---
+
+## Architectural Patterns
+
+### Pattern 1: Surgical Replacement of the Wind Formula
+
+**What:** The existing sine wave in `ClothMesh.tsx` occupies one line. Replace it with a noise-sampled value while keeping everything else (left-edge pinning, crease, normal recompute) unchanged.
+
+**When to use:** There is exactly one formula call to swap; no restructuring of the loop is needed.
+
+**Trade-offs:** Simplest possible change. Simplex-noise adds ~2KB to the bundle (negligible) and slightly more CPU cost per vertex per frame. At 961 vertices (31x31 grid) and simplex-noise.js rated at ~72M calls/second, total cost is under 0.1ms per frame — well within budget.
+
+**Implementation shape:**
+
+```typescript
+// src/physics/windNoise.ts — pure module, no React
+import { createNoise3D } from 'simplex-noise'
+
+// Create once at module load; deterministic per session
+const noise3D = createNoise3D()
+
+export function turbulentWind(
+  x: number,
+  y: number,
+  time: number,
+  spatialScale: number,   // repurposes "frequency" slider: controls gust size
+  timeScale: number,      // repurposes "flutterSpeed" slider: controls gust rate
+): number {
+  // Two-octave layering: base gust + high-frequency flutter
+  const base   = noise3D(x * spatialScale, y * spatialScale, time * timeScale)
+  const detail = noise3D(x * spatialScale * 2.7, y * spatialScale * 2.7, time * timeScale * 1.8) * 0.4
+  return base + detail
+}
+```
+
+In `ClothMesh.tsx`, replace:
+```typescript
+const wave = Math.sin(sample * frequency + t) * amplitude
+```
+with:
+```typescript
+const wave = turbulentWind(rx, ry, t, frequency, flutterSpeed) * amplitude
+```
+
+The `frequency` param is repurposed as spatial scale; `flutterSpeed` as time scale. Existing slider ranges and URL encoding are unchanged. No new state required.
+
+### Pattern 2: Typed Fabric Preset Object
+
+**What:** A single constant object per fabric type containing all physics and shader defaults. When a preset is selected, App.tsx dispatches all values simultaneously — same pattern as existing `handleWeavePresetChange`.
+
+**When to use:** Multiple sliders need to change atomically when the user picks a fabric type.
+
+**Trade-offs:** Keeps the flat state model intact (no refactoring needed). The preset object is the only coupling point between UI and values. Adding a new fabric type means adding one entry to the constant.
+
+**Implementation shape:**
+
+```typescript
+// src/presets/fabricPresets.ts
+export type FabricType = 'silk' | 'denim' | 'canvas' | 'velvet'
+
+export interface FabricPreset {
+  // Physics — map to wave-model amplitude/gravity/rolloff knobs in ClothMesh
+  stiffness: number    // 0.0–1.0: wave amplitude falloff from pinned edge
+  weight: number       // 0.0–1.0: gravity Z-sag on free vertices
+  damping: number      // 0.0–1.0: per-vertex amplitude roll-off toward free edge
+  // Material
+  roughness: number
+  sheen: number
+  sheenRoughness: number
+  // Texture generation (passed to useWeaveTexture)
+  weaveScale: number
+  weaveDepth: number
+  weaveAngle: number
+}
+
+export const FABRIC_PRESETS: Record<FabricType, FabricPreset> = {
+  silk:   { stiffness: 0.3, weight: 0.2, damping: 0.95, roughness: 0.1, sheen: 0.9, sheenRoughness: 0.1, weaveScale: 2,  weaveDepth: 0.08, weaveAngle: 45 },
+  denim:  { stiffness: 0.8, weight: 0.7, damping: 0.88, roughness: 0.8, sheen: 0.0, sheenRoughness: 0.5, weaveScale: 8,  weaveDepth: 0.45, weaveAngle: 30 },
+  canvas: { stiffness: 0.9, weight: 0.8, damping: 0.85, roughness: 0.9, sheen: 0.0, sheenRoughness: 0.8, weaveScale: 12, weaveDepth: 0.70, weaveAngle: 0  },
+  velvet: { stiffness: 0.5, weight: 0.6, damping: 0.91, roughness: 0.3, sheen: 0.8, sheenRoughness: 0.5, weaveScale: 4,  weaveDepth: 0.20, weaveAngle: 0  },
+}
+```
+
+`velvet` is a new type. The existing `weavePreset` enum (`silk | denim | canvas`) is superseded by `fabricType` (`FabricType`). Both are stored in the URL codec during transition for backwards compatibility.
+
+### Pattern 3: Physics Props Mapped to Wave-Model Knobs (No Constraint Rewrite)
+
+**What:** The CPU loop in `ClothMesh.tsx` is a procedural wave displacement model, not a true particle sim. "Stiffness", "weight", and "damping" are mapped to wave-model behaviors that produce per-fabric differences without adding constraint solvers.
+
+**When to use:** When the physics model is wave-based and a full Verlet constraint rewrite is out of scope.
+
+**Trade-offs:** Not physically rigorous stiffness — but produces visually believable per-fabric differences. Silk flows differently from canvas without a simulation rewrite. The values are art-directed, not derived from material science.
+
+**Mapping:**
+
+```
+stiffness  → wave amplitude scales linearly from pinned edge to free edge
+             high stiffness = smaller amplitude near pinned edge (stiff cloth)
+             low stiffness  = wave travels freely from edge to edge
+
+weight     → constant Z-offset applied to free (non-pinned) vertices
+             creates a gravity sag; heavier fabrics droop more
+
+damping    → amplitude multiplier that increases from pinned to free edge
+             high damping = free edge vibrates less (heavy/stiff)
+             low damping  = free edge flutters more (light/silky)
+```
+
+In `ClothMesh.tsx`, the existing loop gains three additional per-vertex terms using `rx` (X position) to compute edge distance for gradient application.
+
+### Pattern 4: Per-Fabric Shader Realism via MeshPhysicalMaterial + Texture Variation
+
+**What:** Velvet and silk visual character can be achieved with `MeshPhysicalMaterial` properties (`sheen`, `sheenRoughness`, `roughness`) combined with fabric-specific normal maps — without custom GLSL for MVP. A custom GLSL path (via `three-custom-shader-material`) is available as a progressive enhancement for velvet nap direction response if the preset defaults feel insufficient.
+
+**When to use:** Start with `MeshPhysicalMaterial` properties for all four types. Add CSM GLSL only if velvet or silk need effects that PBR properties alone cannot produce (e.g., view-angle-dependent nap brightening).
+
+**Trade-offs:** MeshPhysicalMaterial path is zero new dependencies and no GLSL debugging. CSM adds ~12KB and GLSL iteration risk. Validate the MeshPhysicalMaterial approach first; CSM is a conditional upgrade.
+
+**Velvet normal map via `useWeaveTexture.ts`:** Replace sine weave with noise-based fiber perturbation:
+
+```typescript
+// In useWeaveTexture.ts, add velvet case in useMemo:
+// Instead of warp/weft sine, sample 2D simplex noise for randomized fiber direction
+// This creates a soft, directionally-ambiguous nap effect in the normal map
+const fiber = simpleNoise(u * scale, v * scale) // replace with simplex or Math.random()-seeded noise
+```
+
+**Conditional CSM upgrade for velvet (if needed):**
+
+```typescript
+// Fragment — velvet nap via Charlie-based sheen brightening at grazing angles
+// (Only add if MeshPhysicalMaterial.sheen alone is visually insufficient)
+float nap = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 3.0);
+csm_DiffuseColor.rgb = mix(csm_DiffuseColor.rgb, csm_DiffuseColor.rgb * 1.6, nap * uNapStrength);
+```
 
 ---
 
 ## Data Flow
 
-### User Changes a Slider
+### New Feature: Turbulent Wind
 
 ```
-User drags slider
-  → Control UI writes param to Material State
-    → Render Engine reads updated state next frame tick
-      → Physics params update simulation behavior
-        OR Material params update MeshPhysicalMaterial properties
-    → URL Manager serializes new state to URL
+User adjusts "Wind Strength" or "Flutter Speed" slider (existing sliders)
+    ↓
+App.tsx setState (amplitude, flutterSpeed — existing params, no new state)
+    ↓
+ClothMesh.tsx receives updated props
+    ↓
+useFrame loop: turbulentWind(rx, ry, t, frequency, flutterSpeed) * amplitude
+    ↓
+pos.setZ(i, noiseValue)  →  pos.needsUpdate = true
+    ↓
+GPU receives updated vertex buffer → rendered frame
 ```
 
-### Page Load from URL
+No new state fields. It is a pure formula swap within the existing loop.
+
+### New Feature: Fabric Preset Selection
 
 ```
-Page loads
-  → URL Manager parses URL hash/query params
-    → Deserializes into Material State object
-      → Control UI reflects state in slider positions
-      → Render Engine initializes scene with state values
+User clicks fabric preset button (Silk / Denim / Canvas / Velvet)
+    ↓
+ControlPanel calls onFabricTypeChange(type)
+    ↓
+App.tsx handleFabricTypeChange:
+  setFabricType(type)
+  setStiffness(FABRIC_PRESETS[type].stiffness)
+  setWeight(FABRIC_PRESETS[type].weight)
+  setDamping(FABRIC_PRESETS[type].damping)
+  setRoughness(FABRIC_PRESETS[type].roughness)
+  setSheen(FABRIC_PRESETS[type].sheen)
+  setSheenRoughness(FABRIC_PRESETS[type].sheenRoughness)
+  setWeaveScale(FABRIC_PRESETS[type].weaveScale)   // already exists
+  setWeaveDepth(FABRIC_PRESETS[type].weaveDepth)   // already exists
+  setWeaveAngle(FABRIC_PRESETS[type].weaveAngle)   // already exists
+    ↓
+Debounced URL write fires 400ms later (existing mechanism)
+    ↓
+Scene → ClothMesh receives updated physics + material props
+    ↓
+useWeaveTexture re-runs useMemo (fabricType changed) → new DataTexture uploaded to GPU
 ```
 
-### Per-Frame Animation Loop
+New state values: `fabricType` (FabricType enum), `stiffness`, `weight`, `damping`. The existing `weavePreset` state field is superseded by `fabricType`; they encode the same user intent. Consolidate to one field in the v2 URL codec, keeping `weavePreset` as a legacy decode fallback.
+
+### New Feature: Per-Fabric Shading (MeshPhysicalMaterial path)
 
 ```
-requestAnimationFrame tick
-  → clock.getDelta() → deltaTime
-  → Physics.step(deltaTime, materialState.physics)
-      → Verlet integration on cloth vertices
-      → Constraint resolution (structural, shear, bend)
-      → Apply wind force (direction, amplitude, frequency from state)
-  → clothGeometry.attributes.position.needsUpdate = true
-  → clothGeometry.computeVertexNormals()
-  → renderer.render(scene, camera)
+App.tsx passes fabricType + roughness + sheen + sheenRoughness → Scene → ClothMesh
+    ↓
+useWeaveTexture(fabricType, weaveScale, weaveDepth, weaveAngle) returns DataTexture
+    ↓
+ClothMesh renders <meshPhysicalMaterial> with per-fabric roughness/sheen values
+    ↓
+GPU executes MeshPhysicalMaterial BRDF with fabric-specific inputs
+    ↓
+Rendered frame with fabric-specific visual character
 ```
 
----
-
-## Patterns to Follow
-
-### Pattern 1: Single Flat State Object as Source of Truth
-
-**What:** One plain JS object holds all tunable parameters, organized by category. No reactive framework required for v1.
-
-**When:** Any time Control UI or URL Manager needs to read or write parameters.
-
-**Why:** Avoids circular dependencies between UI ↔ physics ↔ renderer. Everything subscribes to one place.
-
-```typescript
-const materialState = {
-  physics: {
-    windSpeed: 0.4,
-    windDirection: 0.2,   // radians
-    waveFrequency: 1.2,
-    amplitude: 0.3,
-    flutter: 0.05,
-    stiffness: 0.8,
-    damping: 0.02,
-  },
-  visual: {
-    color: '#c8a86b',
-    roughness: 0.75,
-    sheen: 0.6,
-    sheenRoughness: 0.5,
-    transmission: 0.0,
-  },
-  geometry: {
-    width: 2.0,
-    height: 1.2,
-    segmentsX: 20,
-    segmentsY: 12,
-  },
-  lighting: {
-    ambientIntensity: 0.3,
-    directionalIntensity: 1.0,
-    directionalX: 1.0,
-    directionalY: 1.0,
-  },
-};
-```
-
-### Pattern 2: Verlet Integration for Cloth Physics
-
-**What:** Each cloth vertex stores current position and previous position. Velocity is implicit (current - previous). Wind and gravity are external forces.
-
-**When:** Per-frame physics update, before rendering.
-
-**Why:** Verlet is simpler than explicit Euler, stable at the frame rates browsers achieve, and well-documented for cloth. Structural constraints (distance between adjacent vertices) enforce cloth rigidity.
-
-```typescript
-// Particle: { pos: Vector3, prevPos: Vector3, pinned: boolean }
-function verletStep(particles, dt) {
-  for (const p of particles) {
-    if (p.pinned) continue;
-    const vel = p.pos.clone().sub(p.prevPos);
-    p.prevPos.copy(p.pos);
-    p.pos.add(vel).add(gravity.clone().multiplyScalar(dt * dt));
-    p.pos.add(windForce(p.pos, t).multiplyScalar(dt * dt));
-  }
-}
-
-function satisfyConstraints(constraints) {
-  for (const c of constraints) {
-    const delta = c.b.pos.clone().sub(c.a.pos);
-    const dist = delta.length();
-    const correction = delta.multiplyScalar(1 - c.restLength / dist).multiplyScalar(0.5);
-    if (!c.a.pinned) c.a.pos.add(correction);
-    if (!c.b.pinned) c.b.pos.sub(correction);
-  }
-}
-```
-
-### Pattern 3: MeshPhysicalMaterial for Fabric
-
-**What:** Use `MeshPhysicalMaterial` (not `MeshStandardMaterial`) to expose `sheen` and `sheenRoughness` — the most important properties for cloth appearance.
-
-**When:** Material initialization and any time visual params change.
-
-**Example:**
-```typescript
-const clothMaterial = new THREE.MeshPhysicalMaterial({
-  color: materialState.visual.color,
-  roughness: materialState.visual.roughness,
-  sheen: materialState.visual.sheen,
-  sheenRoughness: materialState.visual.sheenRoughness,
-  metalness: 0.0,       // fabric is never metallic
-  side: THREE.DoubleSide, // cloth visible from both sides
-});
-```
-
-### Pattern 4: URL Hash for Persistence (No Backend)
-
-**What:** Serialize Material State to a compact JSON string, base64-encode it, store in `location.hash`. On load, decode and hydrate state.
-
-**When:** Any time Material State changes (debounced ~300ms to avoid thrashing).
-
-**Why:** Hash-based persistence works without a server. Hash changes do not trigger page reload. Base64 of compact JSON stays well within browser URL limits (typically 2000–8000 chars, depending on browser).
-
-```typescript
-function serializeState(state): string {
-  return btoa(JSON.stringify(state));
-}
-
-function deserializeState(hash: string): MaterialState {
-  return JSON.parse(atob(hash.replace('#', '')));
-}
-
-// Write on state change (debounced)
-function onStateChange() {
-  location.hash = serializeState(materialState);
-}
-
-// Read on load
-if (location.hash) {
-  Object.assign(materialState, deserializeState(location.hash));
-}
-```
-
-**URL character budget:** Base64 encoding of a flat JSON object with ~30 numeric parameters produces roughly 400–600 chars. Well within safe limits.
-
-### Pattern 5: DynamicDrawUsage for Cloth Geometry
-
-**What:** Flag the position (and normal) BufferAttribute as `DynamicDrawUsage` once at creation, then set `needsUpdate = true` each frame.
-
-**When:** Cloth geometry creation and every frame in the animation loop.
-
-```typescript
-const posAttr = geometry.getAttribute('position');
-posAttr.usage = THREE.DynamicDrawUsage;
-
-// Each frame:
-posAttr.needsUpdate = true;
-geometry.computeVertexNormals();
-```
-
-### Pattern 6: Camera Control via OrbitControls
-
-**What:** Attach `OrbitControls` to the camera and renderer DOM element. Call `controls.update()` inside the render loop.
-
-**When:** Scene initialization.
-
-**Why:** Allows the motion designer to orbit around the cloth to inspect it from all angles. Trivial to add, no custom input handling needed.
-
----
-
-## Anti-Patterns to Avoid
-
-### Anti-Pattern 1: Rebuilding the Mesh on Every Parameter Change
-
-**What:** Destroying and recreating `PlaneGeometry` whenever segment count or dimensions change.
-
-**Why bad:** Creates GC pressure, drops frames, potentially causes a flash. Segment count changes are rare — keep a max-resolution mesh and hide unused segments instead, or only rebuild on explicit user action.
-
-**Instead:** Pre-allocate a high-resolution cloth grid (e.g., 30x20 vertices). Expose "detail level" as a discrete step (Low/Medium/High) that triggers a one-time rebuild, not continuous drag.
-
-### Anti-Pattern 2: Physics Running Outside the Render Loop
-
-**What:** Using `setInterval` or a separate Web Worker tick to drive physics, then synchronizing back to the main thread.
-
-**Why bad:** Web Workers cannot touch Three.js BufferGeometry directly. Synchronization overhead (SharedArrayBuffer or postMessage) adds latency and complexity. For a cloth with 600 vertices, single-threaded Verlet runs in under 1ms per frame — no worker needed.
-
-**Instead:** Run the physics step synchronously inside `requestAnimationFrame` before calling `renderer.render()`. Profile before adding concurrency.
-
-### Anti-Pattern 3: Reactive Framework for State
-
-**What:** Using React/Vue/Svelte to manage Material State and pass it as props/context to the WebGL canvas.
-
-**Why bad:** Adds a reconciliation layer between UI events and WebGL updates. The canvas needs 60fps updates; React batches state and re-renders asynchronously. Forces awkward bridging (refs, useEffect, forceUpdate patterns).
-
-**Instead:** Use a plain mutable JS object for Material State. Let the Control UI write directly, and let the render loop read directly. Keep DOM framework (if any) only for layout, not for driving animation state.
-
-### Anti-Pattern 4: Query Params Instead of Hash for Persistence
-
-**What:** Using `?sheen=0.6&roughness=0.75&...` as individual query parameters.
-
-**Why bad:** Individual params leak internal parameter names, are tedious to version, hard to atomically update, and trigger server requests (or navigation) in some hosting setups.
-
-**Instead:** Encode the entire state as a single opaque hash fragment. One source, one decode, version-tolerant (add a `v:1` key for future migrations).
-
----
-
-## Suggested Build Order (Phase Dependencies)
-
-Components have a strict dependency order. Each phase unlocks the next.
+### URL Codec: v2 Extension
 
 ```
-Phase 1: Static cloth mesh + renderer
-  - Three.js scene, camera, WebGLRenderer
-  - RoomEnvironment IBL
-  - PlaneGeometry with DynamicDrawUsage
-  - MeshPhysicalMaterial (static, no controls)
-  - OrbitControls
-  - Resize handling
-  OUTPUTS: Working canvas that displays a flat cloth
+Current v1: 1 version byte + 19 float32s = 77 bytes (~103 base64url chars)
+New v2:     1 version byte + 23 float32s = 93 bytes (~124 base64url chars)
 
-Phase 2: Physics simulation
-  - Verlet particle system on cloth vertices
-  - Mass-spring constraints (structural, shear, bend)
-  - Wind force procedural function
-  - Animation loop integration
-  REQUIRES: Phase 1 (cloth mesh to write vertex positions into)
-  OUTPUTS: Animated cloth responding to hardcoded wind params
+New float slots (appended at end, never reorder existing slots):
+  [19] fabricType index (silk=0, denim=1, canvas=2, velvet=3)
+  [20] stiffness (0.0–1.0)
+  [21] weight (0.0–1.0)
+  [22] damping (0.0–1.0)
 
-Phase 3: Material State + Control UI
-  - Material State object definition (all param keys + defaults)
-  - Control UI wiring (sliders → state writes)
-  - Render loop reading state → physics params + material properties
-  REQUIRES: Phase 2 (physics params must be defined to wire up)
-  OUTPUTS: Interactive cloth editor with working sliders
-
-Phase 4: URL persistence
-  - Serializer/deserializer for Material State ↔ URL hash
-  - Debounced state-change handler writing to location.hash
-  - On-load hydration from hash
-  REQUIRES: Phase 3 (Material State schema must be stable)
-  OUTPUTS: Shareable URL that restores exact cloth configuration
+Backwards compatibility:
+  v1 URLs decode fine — floats[19-22] will be undefined
+  App.tsx hydrates with fabricType = 'canvas' and preset defaults
+  Existing weavePreset (float[13]) remains readable in v1/v2 decode
+  Version byte at offset 0 increments from 1 → 2
 ```
 
 ---
 
-## Scalability Considerations
+## Integration Points
 
-| Concern | At 1 user (now) | At 1K concurrent users | At 10K+ users |
-|---------|----------------|------------------------|---------------|
-| Rendering | All client-side; zero server load | Zero server load | Zero server load |
-| URL sharing | Hash-based, serverless | Hash-based, serverless | Hash-based, serverless |
-| Cloth mesh complexity | 20x12 = 240 quads, ~1ms/frame | Same (per-client) | Same (per-client) |
-| Assets (textures, env) | Bundled or CDN | CDN with cache headers | CDN with cache headers |
-| Performance ceiling | Single-threaded JS physics; ~600 vertices comfortably real-time | Same | Same; Web Worker physics if >2000 vertices needed |
+### New vs Modified: Explicit Summary
+
+| File | Change Type | What Changes |
+|------|------------|--------------|
+| `src/physics/windNoise.ts` | NEW | simplex-noise 3D sampler, two-octave turbulence, pure function |
+| `src/presets/fabricPresets.ts` | NEW | FabricType union type + FABRIC_PRESETS constant |
+| `src/components/ClothMesh.tsx` | MODIFIED | Wind formula swap; stiffness/weight/damping terms in loop; fabricType prop |
+| `src/components/ControlPanel.tsx` | MODIFIED | Fabric preset picker buttons; 3 new physics sliders |
+| `src/components/Scene.tsx` | MODIFIED | Props pass-through for fabricType + 3 physics params |
+| `src/App.tsx` | MODIFIED | 4 new useState; handleFabricTypeChange; URL encode dependencies array |
+| `src/utils/urlCodec.ts` | MODIFIED | v2 format (append 4 floats); backwards-compat v1 decode |
+| `src/hooks/useWeaveTexture.ts` | MODIFIED | fabricType param added; velvet noise-based normal map case |
+
+### Internal Module Boundaries
+
+| Boundary | Communication | Notes |
+|----------|---------------|-------|
+| `App.tsx` ↔ `ControlPanel.tsx` | Props + callbacks (existing pattern) | Add 4 new prop pairs |
+| `App.tsx` ↔ `Scene.tsx` | Props (existing pattern) | Add fabricType + 3 physics props |
+| `Scene.tsx` ↔ `ClothMesh.tsx` | Props (existing pattern) | Pass through new props |
+| `ClothMesh.tsx` ↔ `windNoise.ts` | Direct import, pure function call | No React coupling; testable in isolation |
+| `App.tsx` ↔ `fabricPresets.ts` | Direct import, constant lookup | Preset handler uses FABRIC_PRESETS |
+| `ControlPanel.tsx` ↔ `fabricPresets.ts` | Direct import for FabricType keys | UI renders buttons from Object.keys(FABRIC_PRESETS) |
+| `ClothMesh.tsx` ↔ `useWeaveTexture.ts` | Hook call (existing pattern) | Now receives fabricType as additional arg |
+
+---
+
+## Build Order
+
+Dependencies drive this order. Each step is independently testable before moving to the next.
+
+### Step 1: Wind Turbulence (no new state, isolated change)
+
+1. Install `simplex-noise` package
+2. Create `src/physics/windNoise.ts` with `turbulentWind()` function
+3. Write unit tests for `turbulentWind` (deterministic with a seeded noise instance)
+4. Modify `ClothMesh.tsx`: import and call `turbulentWind`, remove sine formula
+5. Visual validation: cloth moves naturally without visible sine-wave periodicity
+
+**Why first:** Zero new state. Zero URL changes. Zero UI changes. If it breaks, the blast radius is one formula line. Delivers immediate visual win — turbulent motion is the headline feature.
+
+### Step 2: Fabric Preset Data + Physics State
+
+1. Create `src/presets/fabricPresets.ts` with `FabricType`, `FabricPreset`, `FABRIC_PRESETS`
+2. Add `fabricType`, `stiffness`, `weight`, `damping` to `App.tsx` state
+3. Add `handleFabricTypeChange` handler in `App.tsx` (same pattern as existing `handleWeavePresetChange`)
+4. Integrate `stiffness`, `weight`, `damping` into `ClothMesh.tsx` loop
+5. Wire props through `Scene.tsx`
+6. Add fabric preset picker + 3 sliders to `ControlPanel.tsx`
+
+**Why second:** Physics params must exist in state before URL codec can encode them. UI can be minimal at this stage — buttons exist, visual distinction between fabrics is rough until step 3.
+
+### Step 3: Per-Fabric Shader + Texture Realism
+
+1. Extend `useWeaveTexture.ts` with `fabricType` parameter; add velvet case (noise-based normal map)
+2. Wire `fabricType` into `ClothMesh.tsx` so it passes to the hook
+3. Tune `FABRIC_PRESETS` roughness/sheen/sheenRoughness values through visual review
+4. If velvet nap or silk shimmer are visually insufficient with MeshPhysicalMaterial alone:
+   - Install `three-custom-shader-material`
+   - Create optional CSM wrapper in ClothMesh for silk/velvet only
+
+**Why third:** Depends on `fabricType` state from step 2. CSM path is the highest-risk change (new library, GLSL debugging); placing it last means steps 1-2 are validated before adding that complexity.
+
+### Step 4: URL Codec v2 + Backwards Compatibility
+
+1. Extend `urlCodec.ts` to v2 (append 4 floats, increment version byte)
+2. Update `encode()` to write new floats at positions 19-22
+3. Update `decode()` to read new floats with graceful fallback for v1 URLs
+4. Update `App.tsx` URL hydration to set new state from decoded values
+5. Update the debounce effect dependency array to include new state vars
+6. Test: load an existing v1 URL — should decode cleanly with canvas defaults for new params
+
+**Why last:** Codec changes affect all shared URLs. Do this after all new params are stable in state. Backwards compat means no existing links break.
+
+---
+
+## Anti-Patterns
+
+### Anti-Pattern 1: Introducing a Global State Store for New Params
+
+**What people do:** Add Zustand/Jotai/Context because "there are a lot of params now."
+
+**Why it's wrong:** Flat `useState` in `App.tsx` works cleanly for 23 params (up from 19). A store adds indirection and makes the URL codec sync harder. The debounced effect works as-is with the flat model.
+
+**Do this instead:** Continue flat `useState` in `App.tsx`. If the list becomes truly unmanageable, use `useReducer` with a single typed state object — but that is a refactor milestone, not this one.
+
+### Anti-Pattern 2: Using CSM for All Four Fabric Types
+
+**What people do:** Standardize on `three-custom-shader-material` for all materials for consistency.
+
+**Why it's wrong:** Denim and canvas need only a different normal map texture, which plain `meshPhysicalMaterial` handles perfectly. Adding CSM overhead (shader compilation, uniform tracking, extra dep) for no visual gain wastes build complexity and debugging time.
+
+**Do this instead:** Use plain `meshPhysicalMaterial` JSX for denim and canvas. Upgrade to CSM only for silk/velvet if MeshPhysicalMaterial properties are provably insufficient.
+
+### Anti-Pattern 3: Full Verlet Constraint Rewrite for "Stiffness" and "Damping"
+
+**What people do:** Interpret `stiffness` as requiring proper inter-particle spring constraints with multiple solver iterations per frame.
+
+**Why it's wrong:** The existing wave-displacement model is procedural animation, not a particle sim. Adding real constraints requires position/velocity buffers, a constraint graph, and multi-iteration solvers at 60fps on ~960 vertices. This is a complete rewrite with new instability failure modes.
+
+**Do this instead:** Map stiffness/weight/damping to wave model parameters (amplitude gradient from pinned edge, gravity sag, edge roll-off). Users get visually distinct fabric behavior per type without the simulation complexity or rewrite risk.
+
+### Anti-Pattern 4: Reordering URL Codec Float Slots
+
+**What people do:** Clean up the float layout when extending the codec — swapping positions for "logical" ordering.
+
+**Why it's wrong:** Users have existing shared URLs (v1 format). Changing float positions makes all old links decode garbage values into wrong parameters.
+
+**Do this instead:** Only append new floats at positions 19+. Never reorder existing slots. The version byte handles forward evolution. Old URLs decode with `floats[19-22]` returning undefined; App.tsx uses fabric defaults as fallback.
+
+---
+
+## Scaling Considerations
+
+This is a single-user browser tool with no backend. "Scale" means frame rate and bundle size.
+
+| Concern | Current (31x31 = 961 vertices) | If geometry grows to 64x64 (4096 vertices) |
+|---------|-------------------------------|---------------------------------------------|
+| Wind noise CPU cost | ~0.1ms/frame — negligible | ~0.4ms/frame — still fine; profile before optimizing |
+| useWeaveTexture | 256x256 DataTexture, generated once per change | Same — texture size is independent of mesh resolution |
+| URL length | ~124 base64url chars (v2) | Same — URL is param count, not geometry count |
+| Bundle size impact | +2KB (simplex-noise) | Same |
+| CSM if added | +12KB, one extra shader compile per material type | Same |
+
+If noise CPU cost ever becomes a concern, move `turbulentWind` output to a GPU uniform array (pre-computed on CPU, uploaded as a 1D texture) — but this is premature for current mesh sizes.
 
 ---
 
 ## Sources
 
-- Three.js official documentation: https://threejs.org/docs/ — Scene, Camera, Renderer, BufferGeometry, MeshPhysicalMaterial, AnimationSystem, Clock, WebGLRenderer, RoomEnvironment, OrbitControls (HIGH confidence — official docs)
-- MDN Web Docs — URLSearchParams, History.pushState (HIGH confidence — official docs)
-- Three.js API: BufferAttribute.DynamicDrawUsage — per-frame cloth vertex update pattern (HIGH confidence — official docs)
-- MeshPhysicalMaterial sheen/sheenRoughness for fabric: https://threejs.org/docs/#api/en/materials/MeshPhysicalMaterial (HIGH confidence — official docs)
+- simplex-noise.js v4.0.3 API — https://github.com/jwagner/simplex-noise.js (HIGH confidence — official source, verified)
+- THREE-CustomShaderMaterial csm_ variables — https://github.com/FarazzShaikh/THREE-CustomShaderMaterial (HIGH confidence — official source, verified)
+- Charlie distribution for cloth shading — https://knarkowicz.wordpress.com/2018/01/04/cloth-shading/ (MEDIUM confidence — well-cited graphics blog)
+- Three.js + Cannon.js cloth wind pattern using noise3D(row, col, time) — https://tympanus.net/codrops/2020/02/11/how-to-create-a-physics-based-3d-cloth-with-cannon-js-and-three-js/ (MEDIUM confidence)
+- KHR_materials_sheen (sheen parameter spec) — https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md (HIGH confidence — Khronos official)
+- Existing codebase — App.tsx, ClothMesh.tsx, urlCodec.ts, useWeaveTexture.ts read directly (HIGH confidence)
+
+---
+
+*Architecture research for: 3D cloth material editor — fabric realism milestone (v1.1)*
+*Researched: 2026-03-22*

@@ -1,222 +1,219 @@
 # Project Research Summary
 
-**Project:** 3D Material Editor (Cloth/Flag Simulation)
-**Domain:** Browser-based real-time 3D cloth material editor for motion designers
-**Researched:** 2026-03-19
-**Confidence:** HIGH
+**Project:** 3D Material Editor — Cloth/Flag Simulation (v1.1 Fabric Realism Milestone)
+**Domain:** Browser-based 3D cloth physics and material rendering tool
+**Researched:** 2026-03-22
+**Confidence:** HIGH (existing codebase read directly; all new libraries verified against official sources)
 
 ## Executive Summary
 
-This is a no-backend, client-only SPA that lets motion designers tune cloth/flag materials in real time and share results via URL. The expert approach is: Three.js + React Three Fiber for the render layer, a custom vertex shader or CPU-side Verlet integration for cloth motion, Leva for the parameter control panel, and URL hash encoding for shareable state — all assembled with React 18 + Vite 5 + TypeScript. The product is fundamentally a shader/physics parameter editor with a 3D canvas at its center; everything else (UI, persistence, export) exists to serve that core loop.
+This is a v1.1 milestone on top of a fully-validated, working v1.0 codebase (Phases 1-4 complete). The existing stack — React 19, React Three Fiber 9.5, Three.js 0.183, Tailwind 4, Vite 8, CPU wave-displacement model, and base64url URL persistence — needs surgical extension, not rearchitecture. Two new npm packages are required: `simplex-noise` ^4.0.3 for turbulent wind physics and `three-custom-shader-material` ^6.4.0 as a conditional upgrade for velvet nap rendering if `MeshPhysicalMaterial.sheen` alone proves visually insufficient. Everything else — silk anisotropy, velvet sheen, denim roughness, fabric physics — is achievable through existing Three.js `MeshPhysicalMaterial` properties and config objects with no new dependencies.
 
-The most important architectural decision is the simulation substrate. A JavaScript Verlet particle system is the obvious starting point and is well-documented, but it hits a performance ceiling at moderate mesh resolutions and cannot be incrementally upgraded to a GPU path later. For a mesh up to 30x20 vertices (~600 particles) running at 60fps the JS path is viable; any ambition beyond that requires a GPU ping-pong texture approach from the outset. Choose explicitly in Phase 1 and do not defer the decision. Everything downstream — constraint solver tuning, parameter schema, export quality — depends on it.
+The recommended build order is: turbulent wind first (zero new state, one formula swap, immediate visual win), then fabric preset state plus physics parameters, then per-fabric shader tuning, then URL codec v2. This ordering minimizes blast radius at each step — each phase is independently testable before the next adds complexity. The most important architectural decision is consolidating `weavePreset` (currently controls texture only) and the new `fabricPreset` (physics + shader) into a single unified concept with a URL codec version bump. Failing to do this creates two overlapping preset systems that confuse both users and developers.
 
-The second most important decision is URL state encoding format. Parameters must be binary-packed (not key=value query strings), stored as a single base64url fragment, and versioned from byte 0. This must be designed before any sliders are wired to state. Retrofitting a versioned binary format onto an existing key=value scheme breaks every previously shared link. Both of these decisions are Phase 1 constraints, not Phase 2 cleanup tasks.
+The two highest-risk pitfalls are CPU budget from per-vertex noise evaluation (profile early on mid-range hardware — noise is 15-30x more expensive than the current `Math.sin`) and URL schema breakage (the existing version byte is written but silently discarded during decode — this must be fixed before any new parameters are added). Both are preventable with preparation and must be addressed at the start of their respective phases, not after.
+
+---
 
 ## Key Findings
 
 ### Recommended Stack
 
-Three.js (r168+) with React Three Fiber 8.x is the dominant pattern for browser 3D creative tools as of 2025. R3F turns the Three.js scene graph into declarative React components, which makes parameter binding from sliders to shader uniforms idiomatic. The `@react-three/drei` package supplies ready-made camera controls, environment lighting, and shader material helpers that eliminate boilerplate. Leva 0.9.x is the community-standard parameter panel for R3F projects. For the URL state layer, the browser-native `URLSearchParams` / `location.hash` API is sufficient — no third-party URL state library is needed. Vite 5 + TypeScript 5 round out the toolchain.
+The v1.0 stack is fully validated through implementation in Phases 1-4. V1.1 adds exactly two runtime dependencies. `simplex-noise` v4 is a 2KB ESM-native TypeScript library yielding ~73M 2D samples/sec — the correct choice over the Three.js bundled `SimplexNoise` addon (which is class-based, unseeded, lacks TypeScript types) and over `noisejs` (CommonJS-only, abandoned). `three-custom-shader-material` v6 wraps `MeshPhysicalMaterial` to accept GLSL fragment hooks without the fragility of `onBeforeCompile` regex-patching. It is only needed if the velvet nap effect cannot be achieved with the built-in `sheen` properties — treat it as a conditional upgrade applied only after validating the no-custom-shader path.
 
-**Core technologies:**
-- **Three.js r168+ + React Three Fiber 8.x**: 3D rendering — the de facto standard for browser creative tools; R3F makes state-to-uniform binding idiomatic
-- **@react-three/drei 9.x**: Scene helpers (OrbitControls, Environment, shaderMaterial) — eliminates boilerplate for lighting rigs and camera setup
-- **Custom GLSL vertex shader (or Verlet JS)**: Cloth motion — procedural wave math via shader uniforms is deterministic and URL-serializable; Verlet JS is simpler but has a hard performance ceiling
-- **MeshPhysicalMaterial**: Cloth appearance — the only Three.js material that exposes `sheen` and `sheenRoughness`, which are essential for fabric rendering
-- **Leva 0.9.x**: Parameter control panel — purpose-built for R3F projects, requires minimal wiring
-- **location.hash + binary base64url encoding**: URL persistence — fragment-based, serverless, immune to server-side URL length enforcement
-- **React 18 + Vite 5 + TypeScript 5**: Application framework — standard 2024-2025 browser app stack
+**Core technologies (new for v1.1):**
+- `simplex-noise` ^4.0.3: turbulent wind force sampling — ESM-native, zero-dep, 2KB, TypeScript
+- `three-custom-shader-material` ^6.4.0: conditional velvet GLSL — extends MeshPhysicalMaterial without replacing its PBR pipeline
 
-See `.planning/research/STACK.md` for full alternatives considered and package install commands.
+**Core technologies (existing, validated):**
+- Three.js ^0.183 / React Three Fiber ^9.5: 3D rendering and declarative scene graph
+- Custom CPU wave-displacement model: per-vertex cloth displacement in `useFrame` — no physics engine overhead
+- base64url binary codec (`urlCodec.ts`): all state persisted as a single `?s=` URL parameter
+- React 19 / Vite 8 / TypeScript 5.9 / Tailwind 4: application framework
+
+See `.planning/research/STACK.md` for full alternatives considered and installation details.
 
 ### Expected Features
 
-The product is only meaningful with a continuously animated cloth preview — motion is the core differentiator vs. a static material editor. Every other control exists to tune that motion or the material's appearance.
+The four new feature areas for v1.1 are orthogonal systems. Turbulent wind (noise replaces sine) and fabric presets (physics + shader bundled per type) are independent but both required for the milestone to feel complete. All table-stakes features use existing Three.js capabilities — no experimental APIs.
 
-**Must have (table stakes):**
-- Real-time animated cloth preview at 60fps — the product doesn't exist without this
-- Wave/flutter controls (frequency, amplitude, speed) — minimum viable motion identity
-- Color controls — without color the tool looks like a demo
-- Camera orbit (rotate/zoom) — universal 3D UI expectation
-- Shareable URL — stated core requirement; break this and the product is dead on arrival
-- Reset to defaults — trivial to build, prevents user frustration
-- Visible parameter labels — sliders without labels are unusable
-- Wind direction control — easy differentiator with high perceived value; treat as v1 table stakes
+**Must have (table stakes — v1.1 P1):**
+- Noise-based turbulent wind — simplex noise replaces sine wave; controls for turbulence intensity, wind speed, spatial scale
+- Four named fabric presets: Silk, Denim, Canvas, Velvet — each with a distinct physics profile AND distinct shader profile, applied atomically
+- Per-fabric physics — stiffness, weight, damping applied from preset config (existing wave-model constants promoted to configurable)
+- Per-fabric shader — Silk (anisotropy), Velvet (sheen + sheenRoughness), Denim (high roughness), Canvas (max roughness)
+- URL persistence updated to carry `fabricType` as a compact index field (v2 codec, backwards-compatible with v1 links)
 
-**Should have (competitive differentiators):**
-- Specularity/sheen controls — distinguishes cloth from plastic; medium complexity
-- Normal-map-style surface detail — micro-wrinkle depth without geometry cost
-- Fabric pattern/weave controls — procedural GLSL noise; enables silk/denim/canvas variation
-- Geometry shape presets (flag, banner, draped panel) — lowers barrier to entry significantly
-- Preset library (named parameter sets stored as URL) — reduces time-to-first-result
-- Multiple light sources (key + ambient baseline) — single directional light looks flat
-- Environment map/HDRI lighting — photorealistic cloth reflections matching studio setups
+**Should have (differentiators — v1.1 P2, after user validation):**
+- Layered wind: two noise octaves (gust envelope + ripple detail) — if single-layer turbulence feels too uniform
+- Denim/Canvas weave normal map — if roughness alone is insufficient to distinguish from generic cloth
+- Wind turbulence spatial scale control — user control over gust size vs. flutter frequency
 
-**Defer to v2+:**
-- Animated GIF/video loop export — high browser compatibility complexity
-- Subsurface scattering approximation — expensive; can fake cheaply and upgrade later
-- Crease/fold controls — requires geometry manipulation; high complexity
-- Embed code/iframe snippet — falls out naturally once URL sharing is stable
+**Defer (v2+):**
+- Per-fabric physics override sliders — validate that preset defaults meet user needs first
+- Additional fabric types (Linen, Satin, Leather) — after preset paradigm is validated
+- Custom shader editor — explicitly deferred in PROJECT.md
 
-**Anti-features (never build):**
-- Code/shader editor, node graph, file export (GLTF/OBJ), user accounts, mobile optimization, collaborative editing, raster texture upload
-
-See `.planning/research/FEATURES.md` for full feature dependency tree and complexity estimates.
+See `.planning/research/FEATURES.md` for full dependency tree, competitor analysis, and prioritization matrix.
 
 ### Architecture Approach
 
-The application is four layers communicating through a single flat `MaterialState` object: Control UI writes parameters to state; Render Engine reads state every frame to drive physics and material uniforms; URL Manager serializes state to the hash fragment on change and deserializes on load. This flat-state pattern eliminates circular dependencies and keeps the 60fps render loop decoupled from React's reconciliation cycle. Material State must be a plain mutable JS object — not React state — so the render loop can read it synchronously without waiting for a re-render.
+The architecture is eight targeted file changes to the existing six-component tree, plus two new pure-function modules. The flat `useState` model in `App.tsx` continues to work at 23 params (up from 19) — no state management library should be introduced. The critical structural decision is that fabric physics params must be passed as a grouped object prop rather than individually to avoid prop explosion and render cascade in the `ClothMesh` `useFrame` loop. Physics parameters read inside `useFrame` should be accessed via refs, not reactive props, per R3F performance docs.
 
-**Major components:**
-1. **Material State** — single source of truth: flat typed JS object with physics, visual, geometry, and lighting parameter groups
-2. **Render Engine** — owns Three.js scene, camera, renderer, animation loop; reads Material State every frame; calls physics step before render
-3. **Cloth Mesh** — subdivided PlaneGeometry with DynamicDrawUsage; vertex positions written each frame by physics simulation
-4. **Physics Simulation** — Verlet particle system (or GPU shader path); runs inside render loop tick; reads wind/frequency/amplitude from Material State
-5. **Control UI** — Leva panel; writes parameter changes directly to Material State object
-6. **URL Manager** — serializes Material State to `#state=<base64url>` on change (debounced 300ms); deserializes on page load with schema version check
+**Modified components:**
+1. `App.tsx` — 4 new state values; `handleFabricTypeChange` handler; URL encode dependency array
+2. `ClothMesh.tsx` — wind formula swap (sine → noise); stiffness/weight/damping terms in loop; conditional material
+3. `ControlPanel.tsx` — fabric preset picker buttons; stiffness/weight/damping sliders
+4. `Scene.tsx` — props pass-through for new params
+5. `useWeaveTexture.ts` — `fabricType` param; velvet noise-based normal map case
+6. `urlCodec.ts` — v2 format (append 4 floats at positions 19-22); version-aware decoder with v1 fallback
 
-**Key patterns:**
-- Use `MeshPhysicalMaterial` (not `MeshStandardMaterial`) to get `sheen` + `sheenRoughness` for fabric appearance
-- Fixed-step physics accumulator (`FIXED_STEP = 1/60`) to keep simulation stable across 30fps to 144fps hardware
-- `DynamicDrawUsage` on position BufferAttribute; call `computeVertexNormals()` + set `needsUpdate = true` every frame after physics
-- Binary float32 array packed into base64url for URL state; version byte at index 0
+**New pure modules:**
+1. `src/physics/windNoise.ts` — two-octave simplex turbulence, pure function, no React coupling
+2. `src/presets/fabricPresets.ts` — `FabricType` union type + `FABRIC_PRESETS` constant
 
-See `.planning/research/ARCHITECTURE.md` for full component boundary table, data flow diagrams, and build order.
+See `.planning/research/ARCHITECTURE.md` for full data flow diagrams, anti-patterns, and scaling analysis.
 
 ### Critical Pitfalls
 
-1. **CPU physics performance ceiling** — JS Verlet hits a wall at moderate mesh resolution; decide GPU vs CPU simulation substrate in Phase 1 before writing any simulation code. Retrofitting GPU compute later is a rewrite.
-2. **GPU memory leaks from missing disposal** — Three.js does not garbage-collect GPU objects; every geometry/material/texture replacement must call `.dispose()` on the old resource. Build a `ResourceManager` wrapper before wiring any UI control.
-3. **Canvas DPI blurriness** — Set `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))` on day one. Motion designers use HiDPI screens and judge tool quality immediately on first render.
-4. **URL state encoding breaks shared links** — Design a binary float32 + base64url + version-byte format before the first parameter is stored in the URL. Key=value query params will hit length limits and cannot be versioned cleanly.
-5. **Color space and tone mapping** — Set `renderer.outputColorSpace = THREE.SRGBColorSpace` and `renderer.toneMapping = THREE.ACESFilmicToneMapping` at renderer initialization. Wrong defaults produce washed-out or blown-out cloth that looks unreliable across monitors.
+1. **Per-vertex noise blows the CPU physics budget** — Simplex noise is 15-30x more expensive than `Math.sin`. At 961 vertices at 60fps this is 54,000 calls/second — invisible on an M2 dev machine, painful on mid-range Intel laptops. Mitigation: evaluate noise at a coarser spatial grid and interpolate to fill mesh vertices; cap at one noise call per grid cell, not one per vertex.
 
-See `.planning/research/PITFALLS.md` for full pitfall catalog including moderate pitfalls (stale normals, fixed-step timestep, slider debounce, schema versioning) and minor pitfalls.
+2. **URL schema break from adding new floats** — The version byte in `urlCodec.ts` is currently read and discarded (`void _version`). Adding new floats without implementing version-aware decoding makes all existing v1 shared URLs decode garbage into physics parameters. Implement version branching before adding any new field; append at positions 19+ only, never reorder.
+
+3. **Shader recompile stall on preset switch** — Enabling a texture map that was previously null forces Three.js to recompile the shader program, causing a 50-200ms frame freeze. Pre-create one `MeshPhysicalMaterial` instance per fabric type at app startup; assign by reference on switch, never mutate.
+
+4. **Noise as a replacement jolts the simulation** — The current code writes vertex positions directly (`pos.setZ(i, wave)`). Replacing the sine with noise loses positional history and causes a visible snap. Add noise as an additive turbulence layer on top of the existing wave: `wave + crease + turbulence`.
+
+5. **`weavePreset` / `fabricPreset` naming collision** — The existing `weavePreset` (texture-only) and the new fabric preset (physics + shader) overlap in scope. Consolidate into a single `fabricType` field before adding any new parameters; the old URL field becomes a fallback decode path only.
+
+See `.planning/research/PITFALLS.md` for the full catalog including moderate pitfalls, UX pitfalls, and a phase-to-pitfall mapping table.
+
+---
 
 ## Implications for Roadmap
 
-The architecture research explicitly defines a 4-phase build order with hard dependencies between phases. The roadmap should follow this structure closely. Deviating from the order — specifically attempting to wire UI controls before the renderer and physics are stable — will produce integration debt that is expensive to unwind.
+The architecture research defines a four-phase build order with clean, independently-testable deliverables at each step.
 
-### Phase 1: Renderer Foundation
+### Phase 1: Turbulent Wind Physics
 
-**Rationale:** Every other feature depends on a working WebGL canvas. The renderer, DPI scaling, color space, tone mapping, camera controls, and resource disposal pattern must all be correct before anything else is built. Architecture research identifies 4 of the 5 critical pitfalls as Phase 1 concerns.
+**Rationale:** Zero new state, zero URL changes, zero UI changes. The blast radius is one formula line in `ClothMesh.tsx`. Delivers the most visually impactful change immediately and validates the noise approach before any other system depends on it.
 
-**Delivers:** A working Three.js canvas displaying a static cloth mesh with correct lighting, correct DPI rendering, proper color space, OrbitControls, and a ResourceManager abstraction.
+**Delivers:** Noise-based turbulent cloth motion that replaces the visibly mechanical sine-wave flutter. Users can control turbulence intensity and speed with existing slider infrastructure.
 
-**Addresses:** Real-time preview (table stakes), camera orbit (table stakes)
+**Addresses:** Turbulent wind (P1 table stakes), wind controls preserved (P1 table stakes)
 
-**Avoids:** Pitfall 3 (DPI blurriness), Pitfall 5 (color space errors), Pitfall 2 (GPU leaks — ResourceManager established here), Pitfall 11 (rAF cancellation)
+**Avoids:** Pitfall 1 (CPU budget — profile before adding octaves), Pitfall 2 (jolt from replacement — additive layer pattern), Pitfall 8 (teleportation at low speed — temporal smoothing)
 
-**Stack:** Vite 5, React 18, TypeScript 5, Three.js r168+, React Three Fiber 8.x, @react-three/drei (OrbitControls, Environment)
+**Research flag:** Standard pattern. Noise-based cloth wind is well-documented in cloth simulation literature, Codrops, and Three.js examples. No additional research phase needed.
 
-**No deeper research needed** — Three.js renderer setup is well-documented with official sources.
+---
 
-### Phase 2: Cloth Physics Simulation
+### Phase 2: Fabric Preset State and Physics
 
-**Rationale:** Motion is the core product differentiator. Physics must run correctly before any parameter controls are meaningful. The simulation substrate decision (GPU vs CPU Verlet) must be made and committed here.
+**Rationale:** Physics parameters must exist in React state before the URL codec can encode them. Must precede Phase 3 because `fabricType` state is required by the shader/texture system. The `weavePreset` → `fabricType` consolidation must happen at the start of this phase — not at Phase 4 — because it is a state model decision, not a codec extension.
 
-**Delivers:** Continuously animated cloth responding to hardcoded wind/wave parameters. Fixed-step accumulator loop. Stale normal recomputation each frame.
+**Delivers:** Four named preset buttons (Silk/Denim/Canvas/Velvet) that each apply a complete physics profile. Stiffness, weight, and damping produce visibly different cloth behavior per fabric type by mapping to wave-model parameters — no physics engine changes required.
 
-**Addresses:** Animated cloth motion (table stakes), wave/flutter motion identity
+**Addresses:** Fabric presets (P1 table stakes), per-fabric physics (P1 table stakes)
 
-**Avoids:** Pitfall 1 (CPU physics ceiling — substrate decision made here), Pitfall 7 (fixed-step timestep instability), Pitfall 6 (stale vertex normals)
+**Avoids:** Pitfall 3 (URL schema break — consolidate `weavePreset` into `fabricType` before adding any fields), Pitfall 5 (prop drilling — group physics params into one object), Pitfall 10 (naming collision — replace `weavePreset`, not extend it), Pitfall 12 (stiffness instability — normalize sliders to validated 0-1 range)
 
-**Stack:** Custom GLSL vertex shader OR Verlet JS particle system; `DynamicDrawUsage` BufferAttribute; Three.js `Clock`
+**Research flag:** Standard patterns. The decision to map stiffness/weight/damping to wave-model parameters rather than introducing a Verlet constraint rewrite is resolved by research — do not revisit.
 
-**Research flag:** The GPU vs CPU substrate decision warrants a brief spike if target mesh resolution exceeds 30x20 vertices. The JS path is safe at low resolution; if higher quality is a goal, verify GPU ping-pong texture approach before committing.
+---
 
-### Phase 3: Material State + Control UI
+### Phase 3: Per-Fabric Shader Realism
 
-**Rationale:** With a stable renderer and physics loop, parameter controls can be wired without risking the render loop. The Material State schema must be finalized here because URL encoding in Phase 4 depends on it being stable.
+**Rationale:** Depends on `fabricType` state from Phase 2. `MeshPhysicalMaterial` properties are the correct starting point — silk anisotropy and velvet sheen are built-in, not experimental. CSM (custom GLSL) is a conditional escalation for velvet nap only, placed last to minimize risk while prior phases are validated.
 
-**Delivers:** Interactive cloth editor — all sliders connected, live updates, Leva panel, reset to defaults. Full visual parameter set: color, roughness, sheen, wind direction, frequency, amplitude, flutter speed.
+**Delivers:** Visually distinct fabric appearances at default settings: silk has a tight directional specular (anisotropy), velvet has a wide retroreflective sheen (Charlie BRDF), denim reads as stiff matte, canvas as maximum matte. Each fabric type is visually distinguishable by a first-time user.
 
-**Addresses:** All v1 table stakes (color, sliders, labels, reset, wind direction, specularity/sheen)
+**Addresses:** Per-fabric shader realism (P1 table stakes), fabric visual identity
 
-**Avoids:** Pitfall 8 (slider-triggered geometry rebuilds — categorize uniform params vs structural params before wiring), Anti-Pattern 3 (reactive framework for Material State — keep state as plain mutable object)
+**Avoids:** Pitfall 4 (shader recompile — pre-create all material instances before UI wiring), Pitfall 6 (silk sheen misconfigured — expose `sheenRoughness` per preset, not hardcoded), Pitfall 7 (velvet needs anisotropy in addition to sheen — verify r154+ compatibility), Pitfall 9 (DataTexture not disposed — confirm cleanup on rapid preset switching)
 
-**Stack:** Leva 0.9.x, `MeshPhysicalMaterial` with sheen/sheenRoughness, plain TypeScript `materialState` object
+**Research flag:** MeshPhysicalMaterial path is high-confidence standard patterns. If CSM is needed for velvet, allow a 1-2 hour technical spike to validate the GLSL hook approach before committing — not a full research phase.
 
-**No deeper research needed** — Leva API and MeshPhysicalMaterial are well-documented.
+---
 
-### Phase 4: URL Persistence
+### Phase 4: URL Codec v2 and Backwards Compatibility
 
-**Rationale:** URL sharing is a stated core requirement. It must come last because the Material State schema (Phase 3) must be stable before the encoding format is designed. Encoding format changes break existing links.
+**Rationale:** Codec changes affect all shared URLs. Done last so all new parameters are stable in state before encoding. One clean v2 migration is preferable to incremental float appends per prior phase.
 
-**Delivers:** Shareable URL that fully restores cloth configuration. Copy-paste link opens exact same material. Schema versioned from byte 0.
+**Delivers:** Shareable URLs that encode the complete v1.1 state (fabricType + physics overrides). Existing v1 shared links load correctly with canvas preset defaults for new fields.
 
-**Addresses:** Shareable URL (table stakes), preset library foundation (presets are named URLs)
+**Addresses:** URL persistence updated to carry preset (P1 table stakes)
 
-**Avoids:** Pitfall 4 (URL length limits — binary float32 + base64url keeps payload under 300 chars for 40 parameters), Pitfall 9 (schema versioning — version byte at index 0 from day one)
+**Avoids:** Pitfall 3 (URL schema break — implement version-aware decode before writing new fields), Pitfall 11 (noise seed not persisted — document in release notes that wind pattern is procedural and not URL-preserved)
 
-**Stack:** `location.hash`, `btoa`/`atob`, typed array binary packing; optional `lz-string` only if payload exceeds 512 bytes
+**Research flag:** Standard pattern. The version-byte mechanism already exists; this is implementation, not research.
 
-**No deeper research needed** — URL hash persistence is a well-established pattern; the binary packing approach is straightforward to implement.
-
-### Phase 5: Differentiators and Polish (v1.1 / v2)
-
-**Rationale:** Once the core loop (animate → tune → share) is working, add the features that move the tool from functional to compelling.
-
-**Delivers:** Fabric pattern/weave controls, normal map surface detail, geometry shape presets, preset library, HDRI environment lighting, multiple light sources.
-
-**Addresses:** Competitive differentiators from FEATURES.md
-
-**Research flag:** HDRI/environment map loading with Three.js PMREMGenerator has gotchas around format support and loading pipeline. Worth a research spike before implementing. Procedural fabric pattern GLSL may also benefit from a research spike on noise function options.
+---
 
 ### Phase Ordering Rationale
 
-- Renderer before physics: Three.js scene must exist before cloth vertices can be written to it
-- Physics before UI: sliders that drive parameters that don't yet exist produce no feedback and mislead development
-- UI before URL: the URL encoding schema must match the final parameter set; changing the schema after encoding is deployed breaks links
-- Core loop before differentiators: shipping a working animate→tune→share loop is more valuable than shipping half the differentiator list
+- Wind turbulence first: no state, URL, or UI dependencies — maximum visual impact, minimum blast radius
+- Fabric preset state second: physics params must exist in state before shader or URL phases can use them; consolidation of `weavePreset` is a state model decision that must precede all subsequent phases
+- Shader realism third: depends on `fabricType` state; CSM risk is contained to the end where prior phases are validated
+- URL codec last: all new params must be stable before a codec version migration — doing it once is cleaner than incremental changes per phase
 
 ### Research Flags
 
-Phases likely needing deeper research during planning:
-- **Phase 2 (Physics Simulation):** GPU vs CPU substrate decision — if mesh resolution target exceeds 30x20 vertices, verify GPU ping-pong texture approach before starting
-- **Phase 5 (HDRI / Environment):** PMREMGenerator pipeline and equirectangular format loading has known gotchas; brief research spike recommended
-- **Phase 5 (Fabric Patterns):** Procedural noise function selection for weave patterns (Perlin, Worley, FBM) warrants a short research spike to avoid visual artifacts
+Phases with standard patterns (no research-phase needed):
+- **Phase 1 (Wind):** Noise-based cloth wind is well-documented across academic literature, Codrops, and Three.js examples.
+- **Phase 2 (Presets/Physics):** Config object pattern, flat state extension, wave-model parameter mapping are all established.
+- **Phase 4 (URL Codec):** Version-byte migration is mechanical; the existing codec is fully understood from direct source read.
 
-Phases with standard patterns (skip research):
-- **Phase 1 (Renderer):** Three.js renderer setup, OrbitControls, ResizeObserver — all have official documentation and established patterns
-- **Phase 3 (UI):** Leva + React Three Fiber integration is well-documented in the pmndrs ecosystem
-- **Phase 4 (URL):** Hash-based state persistence with typed array binary encoding is a standard pattern
+Phases that may benefit from a focused technical spike (not a full research-phase):
+- **Phase 3, CSM sub-task:** If velvet sheen requires `three-custom-shader-material`, validate the GLSL hook approach in isolation before integrating. 1-2 hours, not a day.
+- **Phase 1, performance validation:** Profile noise evaluation on a mid-range Windows laptop before shipping. If the physics loop exceeds 2ms, apply the spatial grid + interpolation mitigation before adding octaves.
+
+---
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | Core choices (Three.js, R3F, Vite, TypeScript) are the dominant 2024-2025 pattern; verified against official docs. Leva rated MEDIUM due to slow release cadence — verify version currency before starting. |
-| Features | HIGH | Table stakes are universal interactive 3D tool expectations. Differentiators rated MEDIUM individually (inferred from comparable tools); overall feature map is reliable. |
-| Architecture | HIGH | Three.js official docs confirm all patterns: DynamicDrawUsage, MeshPhysicalMaterial sheen, Clock + fixed-step loop, disposal API. |
-| Pitfalls | HIGH | 8 of 12 pitfalls sourced from official Three.js or MDN docs. 4 rated MEDIUM (URL limits, color space defaults, slider debounce, schema versioning) — community consensus with no single official source. |
+| Stack | HIGH | All packages verified against official repos and project package.json. Peer dep compatibility confirmed. `three-custom-shader-material` v6 confirmed against project's Three.js ^0.183. |
+| Features | MEDIUM-HIGH | Shader capabilities HIGH (Three.js docs confirmed). Physics direction MEDIUM — qualitative correctness is high, but specific numeric preset values require empirical calibration in the running simulation. Treat all numbers in `FABRIC_PRESETS` as first-pass estimates. |
+| Architecture | HIGH | Existing codebase read directly. All component integration points confirmed. Data flow patterns verified against R3F official pitfalls docs. |
+| Pitfalls | HIGH | 10 of 12 pitfalls confirmed directly against codebase reads or official Three.js GitHub issues. 2 pitfalls (noise teleportation, stiffness instability) are MEDIUM — known patterns, not yet codebase-confirmed because the feature is not yet built. |
 
 **Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **Leva version currency:** Verify Leva 0.9.x is still the current and maintained release before starting Phase 3. Fallback is Tweakpane with a thin React binding layer.
-- **Three.js TSL/NodeMaterial stability:** STACK.md recommends raw GLSL over TSL for v1 given instability as of mid-2025. Recheck TSL docs before starting Phase 5 differentiators — if stable, it could simplify fabric pattern implementation.
-- **GPU physics threshold:** No hard benchmark data on where JS Verlet performance fails on a mid-range laptop. Profile early in Phase 2 at 30x20 vertices and measure frame budget. If physics loop exceeds 4ms, switch to GPU path before wiring UI controls.
-- **Browser URL length limits:** Pitfall 4 documents IE/proxy limits at ~2000 chars but notes these are not officially specified. The binary float32 approach keeps payload well under 300 chars for v1 parameter sets, so this gap is mitigated by design.
+- **Fabric physics numeric values require empirical calibration:** Research provides qualitative direction (silk = low stiffness, denim = high stiffness) but specific numbers for wave-model parameters require iteration in the running simulation. Treat all numeric preset values as first-pass estimates requiring visual review. LOW confidence for specific numbers.
+
+- **Velvet anisotropy requires version check:** Three.js `anisotropy` on `MeshPhysicalMaterial` was added in r154. The project uses ^0.183 (well above that threshold) but confirm the property is wired correctly in the existing `ClothMesh.tsx` before relying on it. Verify at the start of Phase 3.
+
+- **CSM necessity unknown until visual review:** Whether `three-custom-shader-material` is needed for velvet nap depends on how built-in `sheen` values look in the actual HDRI lighting environment. Do not install CSM speculatively — validate the no-custom-shader path first.
+
+- **CPU noise performance on non-dev hardware:** Simplex noise per-vertex cost is theoretically within budget (~0.1ms/frame at 961 vertices) but must be confirmed with `performance.now()` on a mid-range Windows laptop before finalizing the implementation. Profile in Phase 1 before adding octaves.
+
+---
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- Three.js official docs (https://threejs.org/docs/) — Scene, Camera, WebGLRenderer, BufferGeometry, MeshPhysicalMaterial, DynamicDrawUsage, disposal API, Clock, OrbitControls, RoomEnvironment
-- MDN Web Docs — Canvas element DPI scaling, URLSearchParams, requestAnimationFrame, ResizeObserver, WebGL best practices
+- `src/components/ClothMesh.tsx`, `src/App.tsx`, `src/utils/urlCodec.ts`, `src/components/Scene.tsx`, `src/hooks/useWeaveTexture.ts` — direct codebase reads; all integration specifics derived from these
+- https://github.com/jwagner/simplex-noise.js — v4.0.3 API, TypeScript declarations, performance benchmarks
+- https://raw.githubusercontent.com/FarazzShaikh/THREE-CustomShaderMaterial/master/package/package.json — v6.4.0 peer deps confirmed against project's three ^0.183
+- https://threejs.org/docs/#api/en/materials/MeshPhysicalMaterial — sheen, sheenRoughness, anisotropy, anisotropyRotation confirmed stable
+- https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md — sheen spec compliance
+- https://r3f.docs.pmnd.rs/advanced/pitfalls — R3F performance patterns, ref-in-useFrame pattern
+- Three.js GitHub issues #11341, #1782 — shader recompile stall on texture map toggle confirmed
 
 ### Secondary (MEDIUM confidence)
-- React Three Fiber docs (https://docs.pmnd.rs/react-three-fiber) — R3F + Three.js integration patterns
-- @react-three/drei GitHub (https://github.com/pmndrs/drei) — helper primitives
-- Leva GitHub (https://github.com/pmndrs/leva) — parameter panel API and React integration
-- Training knowledge through August 2025 — motion designer workflow norms, comparable tools (Spline, Substance, Cinema4D), cloth simulation patterns
+- https://knarkowicz.wordpress.com/2018/01/04/cloth-shading/ — Charlie distribution for velvet BRDF
+- https://tympanus.net/codrops/2020/02/11/how-to-create-a-physics-based-3d-cloth-with-cannon-js-and-three-js/ — noise3D wind pattern in cloth simulation
+- https://support.marvelousdesigner.com/hc/en-us/articles/47358432358809 — fabric physical properties (qualitative direction for preset tuning)
+- https://www.researchgate.net/publication/287591096 — garment wind field simulation via Perlin noise
 
-### Tertiary (training data only — verify before relying on)
-- Three.js TSL/NodeMaterial stability status in r168+ — check current docs before Phase 5
-- Leva 0.9.x as current release — verify with `npm info leva version` before starting
+### Tertiary (LOW confidence — requires empirical validation)
+- Numeric preset values for stiffness/weight/damping — inferred from Blender/Marvelous Designer qualitative descriptions; must be calibrated in-browser against visual reference
+- Specific shader value starting points (silk anisotropy 0.7-1.0, velvet sheenRoughness 0.3-0.5) — derived from Three.js docs and reference implementations; treat as starting points for tuning, not final values
 
 ---
-*Research completed: 2026-03-19*
+*Research completed: 2026-03-22*
 *Ready for roadmap: yes*
