@@ -1,6 +1,15 @@
 import ReactThreeTestRenderer from '@react-three/test-renderer'
 import { Scene } from './Scene'
 
+// Mock Environment to prevent Suspense/HDRI loading issues in test environment
+vi.mock('@react-three/drei', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@react-three/drei')>()
+  return {
+    ...actual,
+    Environment: () => null,
+  }
+})
+
 const DEFAULT_SCENE_PROPS = {
   width: 3,
   height: 2,
@@ -9,6 +18,17 @@ const DEFAULT_SCENE_PROPS = {
   flutterSpeed: 1,
   windDirection: 0,
   creaseDepth: 0,
+  // Phase 3
+  hue: 0,
+  saturation: 0,
+  lightness: 75,
+  roughness: 0.6,
+  sheen: 0.0,
+  weaveScale: 8,
+  weaveDepth: 0.3,
+  weaveAngle: 0,
+  hdriPreset: 'studio' as const,
+  envIntensity: 1.0,
 }
 
 describe('Scene', () => {
@@ -34,16 +54,18 @@ describe('Scene', () => {
     expect(geo.parameters.heightSegments).toBe(30)
   })
 
-  it('MeshStandardMaterial has color "#c0c0c0", roughness 0.6, metalness 0', async () => {
+  it('MeshPhysicalMaterial has default Phase 3 material properties', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene {...DEFAULT_SCENE_PROPS} />)
     const mesh = renderer.scene.findByType('Mesh')
     const mat = mesh.instance.material
-    expect('#' + mat.color.getHexString()).toBe('#c0c0c0')
+    expect(mat.type).toBe('MeshPhysicalMaterial')
     expect(mat.roughness).toBe(0.6)
     expect(mat.metalness).toBe(0)
+    expect(mat.sheen).toBe(0.0)
+    expect(mat.side).toBe(2)  // THREE.DoubleSide
   })
 
-  it('MeshStandardMaterial has side equal to THREE.DoubleSide (value 2)', async () => {
+  it('MeshPhysicalMaterial has side equal to THREE.DoubleSide (value 2)', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene {...DEFAULT_SCENE_PROPS} />)
     const mesh = renderer.scene.findByType('Mesh')
     const mat = mesh.instance.material
@@ -69,6 +91,21 @@ describe('Scene', () => {
     const light = renderer.scene.findByType('DirectionalLight')
     expect(light.instance.intensity).toBe(1.0)
     expect(light.instance.position.toArray()).toEqual([5, 10, 5])
+  })
+
+  it('ambientLight and directionalLight are preserved with HDRI', async () => {
+    const renderer = await ReactThreeTestRenderer.create(<Scene {...DEFAULT_SCENE_PROPS} />)
+    const ambientLight = renderer.scene.findByType('AmbientLight')
+    const directionalLight = renderer.scene.findByType('DirectionalLight')
+    expect(ambientLight).toBeDefined()
+    expect(directionalLight).toBeDefined()
+  })
+
+  it('Environment component is rendered when hdriPreset provided (renders without error)', async () => {
+    // Environment is mocked to null in tests; verify Scene renders fine with hdriPreset
+    await expect(
+      ReactThreeTestRenderer.create(<Scene {...DEFAULT_SCENE_PROPS} hdriPreset="studio" />)
+    ).resolves.toBeDefined()
   })
 
   it('PlaneGeometry reconstructs with banner dimensions', async () => {

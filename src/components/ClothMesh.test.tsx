@@ -11,6 +11,12 @@ const DEFAULT_PROPS = {
   flutterSpeed: 1,
   windDirection: 0,
   creaseDepth: 0,
+  // Phase 3 material props
+  color: 'hsl(0, 0%, 75%)',
+  roughness: 0.6,
+  sheen: 0.0,
+  normalMap: null,
+  weaveDepth: 0.3,
 }
 
 // Harness: provides geometryRef and renders ClothMesh with props
@@ -210,5 +216,39 @@ describe('ClothMesh wave animation', () => {
     expect(geo.parameters.height).toBe(3)
     expect(geo.parameters.widthSegments).toBe(30)
     expect(geo.parameters.heightSegments).toBe(30)
+  })
+
+  it('material is MeshPhysicalMaterial with correct props', async () => {
+    const renderer = await ReactThreeTestRenderer.create(
+      <ClothMeshHarness {...DEFAULT_PROPS} />
+    )
+    const mesh = renderer.scene.findByType('Mesh')
+    const mat = mesh.instance.material
+    expect(mat.type).toBe('MeshPhysicalMaterial')
+    // MeshStandardMaterial does not have sheen; MeshPhysicalMaterial does
+    expect(mat.sheen).toBeDefined()
+  })
+
+  it('color prop sets material color', async () => {
+    const renderer = await ReactThreeTestRenderer.create(
+      <ClothMeshHarness {...DEFAULT_PROPS} color="hsl(200, 60%, 50%)" />
+    )
+    const mesh = renderer.scene.findByType('Mesh')
+    const mat = mesh.instance.material
+    const hsl = { h: 0, s: 0, l: 0 }
+    mat.color.getHSL(hsl)
+    // hue is normalized 0-1 in THREE.Color; 200/360 ≈ 0.556
+    // Three.js HSL parsing introduces slight rounding; use precision=1 (tolerance 0.05)
+    expect(hsl.h).toBeCloseTo(200 / 360, 1)
+  })
+
+  it('sheen prop sets material sheen and sheenColor is white', async () => {
+    const renderer = await ReactThreeTestRenderer.create(
+      <ClothMeshHarness {...DEFAULT_PROPS} sheen={0.8} />
+    )
+    const mesh = renderer.scene.findByType('Mesh')
+    const mat = mesh.instance.material
+    expect(mat.sheen).toBe(0.8)
+    expect(mat.sheenColor.getHexString()).toBe('ffffff')
   })
 })
