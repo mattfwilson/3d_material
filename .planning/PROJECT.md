@@ -31,9 +31,9 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 - [x] Visual appearance controls: HSL color, roughness, sheen, weave texture presets — Validated in Phase 3: material-and-lighting-controls
 - [x] Lighting/shader controls: HDRI environment presets, environment intensity, MeshPhysicalMaterial — Validated in Phase 3: material-and-lighting-controls
 
-### Active
+### Validated
 
-- [ ] Shareable URL that encodes the full material definition
+- [x] Shareable URL that encodes the full material definition — Validated in Phase 4: url-persistence
 
 ### Out of Scope
 
@@ -65,4 +65,4 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 | Sliders-only editing | Motion designer audience — accessibility over power | — Pending |
 
 ---
-*Last updated: 2026-03-22 — Phase 3 complete: material + lighting controls (MeshPhysicalMaterial, HSL color, roughness, sheen, weave texture, HDRI presets, reset) + 50/50 tests passing*
+*Last updated: 2026-03-22 — Phase 4 complete: URL persistence (binary base64url codec, App mount-time hydration, debounced hash writes, Share button) + 73/73 tests passing. All v1.0 requirements validated.*
