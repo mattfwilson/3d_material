@@ -1,15 +1,16 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.1
-milestone_name: Fabric Realism
-status: roadmap_ready
-stopped_at: Roadmap created — ready to plan Phase 5
-last_updated: "2026-03-22T00:00:00.000Z"
+milestone_name: milestone
+status: Roadmap created, not started
+stopped_at: Phase 5 UI-SPEC approved
+last_updated: "2026-03-22T22:14:12.327Z"
+last_activity: 2026-03-22 — Milestone v1.1 roadmap written (Phases 5-8)
 progress:
-  total_phases: 4
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_phases: 8
+  completed_phases: 4
+  total_plans: 11
+  completed_plans: 11
 ---
 
 # Project State
@@ -127,7 +128,7 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-22
-Stopped at: Roadmap for v1.1 (Phases 5-8) created
-Resume file: None
+Last session: 2026-03-22T22:14:12.324Z
+Stopped at: Phase 5 UI-SPEC approved
+Resume file: .planning/phases/05-turbulent-wind-physics/05-UI-SPEC.md
 Next action: `/gsd:plan-phase 5`
