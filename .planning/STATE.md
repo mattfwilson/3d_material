@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Phase 4 UI-SPEC approved
-last_updated: "2026-03-22T05:42:29.096Z"
+stopped_at: Completed 04-url-persistence-04-01-PLAN.md
+last_updated: "2026-03-22T06:17:44.459Z"
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 8
-  completed_plans: 8
+  total_plans: 11
+  completed_plans: 9
 ---
 
 # Project State
@@ -19,12 +19,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-20)
 
 **Core value:** A motion designer can dial in a convincing animated cloth material with no code and instantly share it via link.
-**Current focus:** Phase 03 — material-and-lighting-controls
+**Current focus:** Phase 04 — url-persistence
 
 ## Current Position
 
-Phase: 4
-Plan: Not started
+Phase: 04 (url-persistence) — EXECUTING
+Plan: 2 of 3
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Plan: Not started
 | Phase 03-material-and-lighting-controls P01 | 312 | 3 tasks | 8 files |
 | Phase 03-material-and-lighting-controls P02 | 2 | 2 tasks | 2 files |
 | Phase 03-material-and-lighting-controls P03 | 1 | 1 tasks | 0 files |
+| Phase 04-url-persistence P01 | 2 | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -83,6 +84,8 @@ Recent decisions affecting current work:
 - [Phase 03-material-and-lighting-controls]: jsdom normalizes hsl() to rgb() in style.backgroundColor — test assertions use rgb() equivalent
 - [Phase 03-material-and-lighting-controls]: ButtonGroup accepts optional labels prop (Record<string, string>) to support custom display labels (HDRI: sunset->Warm, city->Cool)
 - [Phase 03-material-and-lighting-controls]: Phase 3 complete — all 5 success criteria verified by user in browser
+- [Phase 04-url-persistence]: urlCodec: Float32Array at offset 1 violates 4-byte alignment — use separate Float32Array and copy bytes via Uint8Array.set() into the buffer
+- [Phase 04-url-persistence]: urlCodec: decode('') needs explicit bytes.length < 5 guard since atob('') succeeds in jsdom and would return zeroed state instead of null
 
 ### Pending Todos
 
@@ -95,6 +98,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-22T05:42:29.093Z
-Stopped at: Phase 4 UI-SPEC approved
-Resume file: .planning/phases/04-url-persistence/04-UI-SPEC.md
+Last session: 2026-03-22T06:17:44.455Z
+Stopped at: Completed 04-url-persistence-04-01-PLAN.md
+Resume file: None
