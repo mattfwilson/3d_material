@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-03-22T04:34:52.054Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-03-22T04:38:56.991Z"
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 8
-  completed_plans: 6
+  completed_plans: 7
 ---
 
 # Project State
@@ -24,7 +24,7 @@ See: .planning/PROJECT.md (updated 2026-03-20)
 ## Current Position
 
 Phase: 03 (material-and-lighting-controls) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 
 ## Performance Metrics
 
@@ -52,6 +52,7 @@ Plan: 2 of 3
 | Phase 02-cloth-physics-and-geometry P03 | 1 | 1 tasks | 0 files |
 | Phase 02-cloth-physics-and-geometry P04 | 5 | 1 tasks | 1 files |
 | Phase 03-material-and-lighting-controls P01 | 312 | 3 tasks | 8 files |
+| Phase 03-material-and-lighting-controls P02 | 2 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,8 @@ Recent decisions affecting current work:
 - [Phase 03-material-and-lighting-controls]: Export DEFAULTS const from App.tsx for Plan 02 reset handler and test reuse
 - [Phase 03-material-and-lighting-controls]: Mock @react-three/drei Environment in Scene tests to prevent HDRI Suspense suspension in test renderer
 - [Phase 03-material-and-lighting-controls]: Scene owns normalMap disposal via useEffect cleanup to prevent GPU memory leak
+- [Phase 03-material-and-lighting-controls]: jsdom normalizes hsl() to rgb() in style.backgroundColor — test assertions use rgb() equivalent
+- [Phase 03-material-and-lighting-controls]: ButtonGroup accepts optional labels prop (Record<string, string>) to support custom display labels (HDRI: sunset->Warm, city->Cool)
 
 ### Pending Todos
 
@@ -90,6 +93,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-22T04:34:52.051Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-03-22T04:38:56.988Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None
