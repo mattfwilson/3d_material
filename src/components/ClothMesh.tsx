@@ -40,9 +40,8 @@ export function ClothMesh({
       const rx = pos.getX(i)  // rest-pose X — stable every frame (wave only writes Y and Z)
       const ry = pos.getY(i)  // rest-pose Y — used for wind direction projection
 
-      // Left-edge pinning: set to zero displacement (fixed attachment point)
+      // Left-edge pinning: zero out Z displacement only — Y is the cloth height axis
       if (rx <= -halfWidth + EPSILON) {
-        pos.setY(i, 0)
         pos.setZ(i, 0)
         continue
       }
@@ -55,8 +54,8 @@ export function ClothMesh({
       const creaseProfile = Math.cos(distFromCenter * Math.PI * 0.5)  // 1 at center, 0 at edges
       const crease = creaseProfile * creaseDepth
 
-      pos.setY(i, wave)
-      pos.setZ(i, crease)
+      // Displace along Z (depth axis) — Y is the cloth height axis and must not be overwritten
+      pos.setZ(i, wave + crease)
     }
 
     pos.needsUpdate = true
