@@ -63,7 +63,7 @@ Plans:
 Plans:
 - [x] 03-01-PLAN.md — Material rendering pipeline: MeshPhysicalMaterial upgrade, useWeaveTexture hook, HDRI Environment, Phase 3 state
 - [x] 03-02-PLAN.md — Control panel UI: Material section, Lighting section, Reset button, tests
-- [ ] 03-03-PLAN.md — Visual verification of complete Phase 3 (checkpoint)
+- [x] 03-03-PLAN.md — Visual verification of complete Phase 3 (checkpoint)
 
 ### Phase 4: URL Persistence
 **Goal**: The complete cloth configuration can be shared as a URL that reproduces the exact material when opened
