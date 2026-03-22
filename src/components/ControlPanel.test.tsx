@@ -2,8 +2,11 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { ControlPanel } from './ControlPanel'
 
 type Preset = 'flag' | 'banner' | 'draped'
+type WeavePreset = 'silk' | 'denim' | 'canvas'
+type HdriPreset = 'studio' | 'sunset' | 'city' | 'night'
 
 const DEFAULT_PANEL_PROPS = {
+  // Phase 2
   frequency: 2.0, onFrequencyChange: vi.fn(),
   amplitude: 0.15, onAmplitudeChange: vi.fn(),
   flutterSpeed: 1.0, onFlutterSpeedChange: vi.fn(),
@@ -12,6 +15,19 @@ const DEFAULT_PANEL_PROPS = {
   height: 2.0, onHeightChange: vi.fn(),
   creaseDepth: 0.0, onCreaseDepthChange: vi.fn(),
   preset: 'flag' as Preset, onPresetChange: vi.fn(),
+  // Phase 3
+  hue: 0, onHueChange: vi.fn(),
+  saturation: 0, onSaturationChange: vi.fn(),
+  lightness: 75, onLightnessChange: vi.fn(),
+  roughness: 0.6, onRoughnessChange: vi.fn(),
+  sheen: 0.0, onSheenChange: vi.fn(),
+  weavePreset: 'canvas' as WeavePreset, onWeavePresetChange: vi.fn(),
+  weaveScale: 8, onWeaveScaleChange: vi.fn(),
+  weaveDepth: 0.3, onWeaveDepthChange: vi.fn(),
+  weaveAngle: 0, onWeaveAngleChange: vi.fn(),
+  hdriPreset: 'studio' as HdriPreset, onHdriPresetChange: vi.fn(),
+  envIntensity: 1.0, onEnvIntensityChange: vi.fn(),
+  onResetAll: vi.fn(),
 }
 
 beforeEach(() => {
@@ -19,10 +35,10 @@ beforeEach(() => {
 })
 
 describe('ControlPanel rendering', () => {
-  it('renders 7 slider inputs', () => {
+  it('renders 16 slider inputs', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
     const sliders = screen.getAllByRole('slider')
-    expect(sliders).toHaveLength(7)
+    expect(sliders).toHaveLength(16)
   })
 
   it('renders 3 preset buttons with text "Flag", "Banner", "Draped"', () => {
@@ -38,7 +54,7 @@ describe('ControlPanel rendering', () => {
     expect(screen.getByText('Geometry')).toBeInTheDocument()
   })
 
-  it('renders slider labels for all 7 parameters', () => {
+  it('renders slider labels for all 7 Phase 2 parameters', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
     expect(screen.getByText('Frequency')).toBeInTheDocument()
     expect(screen.getByText('Amplitude')).toBeInTheDocument()
@@ -56,7 +72,7 @@ describe('ControlPanel rendering', () => {
     // amplitude: 0.15 -> "0.15"
     expect(screen.getByText('0.15')).toBeInTheDocument()
     // wind direction: 0 with degree unit
-    expect(screen.getByText('0°')).toBeInTheDocument()
+    expect(screen.getAllByText('0°').length).toBeGreaterThanOrEqual(1)
   })
 })
 
@@ -101,5 +117,87 @@ describe('ControlPanel interactions', () => {
     const bannerButton = screen.getByRole('button', { name: 'Banner' })
     expect(flagButton).toHaveAttribute('data-active', 'false')
     expect(bannerButton).toHaveAttribute('data-active', 'true')
+  })
+})
+
+describe('Phase 3 rendering', () => {
+  it('renders section headings "Material" and "Lighting"', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByText('Material')).toBeInTheDocument()
+    expect(screen.getByText('Lighting')).toBeInTheDocument()
+  })
+
+  it('renders Reset All Parameters button', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByRole('button', { name: 'Reset All Parameters' })).toBeInTheDocument()
+  })
+
+  it('Reset button has red background class', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    const btn = screen.getByRole('button', { name: 'Reset All Parameters' })
+    expect(btn.className).toContain('bg-red-500')
+  })
+
+  it('clicking Reset calls onResetAll', () => {
+    const onResetAll = vi.fn()
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} onResetAll={onResetAll} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Reset All Parameters' }))
+    expect(onResetAll).toHaveBeenCalledOnce()
+  })
+
+  it('color swatch has correct backgroundColor from HSL props', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} hue={200} saturation={60} lightness={50} />)
+    const swatch = screen.getByTestId('color-swatch')
+    // jsdom normalizes hsl() to rgb() when reading style.backgroundColor;
+    // hsl(200, 60%, 50%) = rgb(51, 153, 204)
+    expect(swatch.style.backgroundColor).toBe('rgb(51, 153, 204)')
+  })
+
+  it('renders Phase 3 slider labels', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByText('Hue')).toBeInTheDocument()
+    expect(screen.getByText('Saturation')).toBeInTheDocument()
+    expect(screen.getByText('Lightness')).toBeInTheDocument()
+    expect(screen.getByText('Roughness')).toBeInTheDocument()
+    expect(screen.getByText('Sheen')).toBeInTheDocument()
+    expect(screen.getByText('Weave Scale')).toBeInTheDocument()
+    expect(screen.getByText('Weave Depth')).toBeInTheDocument()
+    expect(screen.getByText('Weave Angle')).toBeInTheDocument()
+    expect(screen.getByText('Env Intensity')).toBeInTheDocument()
+  })
+
+  it('renders HDRI preset buttons with display labels', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByRole('button', { name: 'Studio' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Warm' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cool' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Night' })).toBeInTheDocument()
+  })
+
+  it('renders weave preset buttons', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByRole('button', { name: 'Silk' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Denim' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Canvas' })).toBeInTheDocument()
+  })
+
+  it('HDRI preset button fires onHdriPresetChange with value', () => {
+    const onHdriPresetChange = vi.fn()
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} onHdriPresetChange={onHdriPresetChange} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Warm' }))
+    expect(onHdriPresetChange).toHaveBeenCalledWith('sunset')
+  })
+
+  it('weave preset button fires onWeavePresetChange with value', () => {
+    const onWeavePresetChange = vi.fn()
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} onWeavePresetChange={onWeavePresetChange} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Silk' }))
+    expect(onWeavePresetChange).toHaveBeenCalledWith('silk')
+  })
+
+  it('active HDRI preset has data-active="true"', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} hdriPreset="studio" />)
+    expect(screen.getByRole('button', { name: 'Studio' })).toHaveAttribute('data-active', 'true')
+    expect(screen.getByRole('button', { name: 'Warm' })).toHaveAttribute('data-active', 'false')
   })
 })
