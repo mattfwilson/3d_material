@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { ControlPanel } from './ControlPanel'
 
 type Preset = 'flag' | 'banner' | 'draped'
@@ -199,5 +199,71 @@ describe('Phase 3 rendering', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} hdriPreset="studio" />)
     expect(screen.getByRole('button', { name: 'Studio' })).toHaveAttribute('data-active', 'true')
     expect(screen.getByRole('button', { name: 'Warm' })).toHaveAttribute('data-active', 'false')
+  })
+})
+
+describe('Phase 4 Share section', () => {
+  beforeEach(() => {
+    // Mock navigator.clipboard for jsdom
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      writable: true,
+      configurable: true,
+    })
+  })
+
+  it('renders Share section heading', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByRole('heading', { name: 'Share' })).toBeInTheDocument()
+  })
+
+  it('renders Share button with label "Share"', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument()
+  })
+
+  it('Share button has neutral background (not red)', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    const btn = screen.getByRole('button', { name: 'Share' })
+    expect(btn.className).toContain('bg-neutral-700')
+    expect(btn.className).not.toContain('bg-red')
+  })
+
+  it('clicking Share calls navigator.clipboard.writeText with window.location.href', async () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    })
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href)
+  })
+
+  it('clicking Share changes button text to "Copied!"', async () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    })
+    // After click, button should show "Copied!"
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Copied!' })).toBeInTheDocument()
+    })
+  })
+
+  it('button text reverts to "Share" after 3 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
+    // Click the Share button — the async clipboard mock resolves, then setCopied(true)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+      // Resolve the clipboard promise inside act
+      await Promise.resolve()
+    })
+    // After the click + promise resolution, state should be "Copied!"
+    expect(screen.getByRole('button', { name: 'Copied!' })).toBeInTheDocument()
+    // Advance fake timers by 3000ms so setTimeout(() => setCopied(false), 3000) fires
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument()
+    vi.useRealTimers()
   })
 })

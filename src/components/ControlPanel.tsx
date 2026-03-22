@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 type Preset = 'flag' | 'banner' | 'draped'
 type WeavePreset = 'silk' | 'denim' | 'canvas'
 type HdriPreset = 'studio' | 'sunset' | 'city' | 'night'
@@ -96,6 +98,14 @@ const HDRI_LABELS: Record<HdriPreset, string> = {
 }
 
 export function ControlPanel(props: ControlPanelProps) {
+  const [copied, setCopied] = useState(false)
+
+  const handleShare = async () => {
+    await navigator.clipboard.writeText(window.location.href)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 3000)
+  }
+
   return (
     <div className="w-64 h-screen bg-[#1e1e1e] flex flex-col gap-6 p-4 pt-8 pb-8 overflow-y-auto">
       <button
@@ -178,6 +188,21 @@ export function ControlPanel(props: ControlPanelProps) {
           />
           <Slider label="Env Intensity" value={props.envIntensity} min={0} max={3} step={0.05}
             format={v => v.toFixed(2)} unit={'\u00d7'} onChange={props.onEnvIntensityChange} />
+        </div>
+      </section>
+      <section>
+        <h2 className="text-base font-semibold text-white mb-4">Share</h2>
+        <div className="flex flex-col gap-2">
+          <button
+            onClick={handleShare}
+            className={
+              copied
+                ? 'w-full py-2 text-xs font-semibold text-neutral-300 bg-neutral-600 rounded'
+                : 'w-full py-2 text-xs font-semibold text-white bg-neutral-700 rounded hover:bg-neutral-600 transition-colors'
+            }
+          >
+            {copied ? 'Copied!' : 'Share'}
+          </button>
         </div>
       </section>
     </div>
