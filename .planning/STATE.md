@@ -2,15 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
-status: Roadmap created, not started
-stopped_at: Phase 5 UI-SPEC approved
-last_updated: "2026-03-22T22:14:12.327Z"
-last_activity: 2026-03-22 — Milestone v1.1 roadmap written (Phases 5-8)
+status: unknown
+stopped_at: Completed 05-01-PLAN.md — GPU ClothMesh displacement with fBM turbulence
+last_updated: "2026-03-22T22:31:55.298Z"
 progress:
   total_phases: 8
   completed_phases: 4
-  total_plans: 11
-  completed_plans: 11
+  total_plans: 13
+  completed_plans: 12
 ---
 
 # Project State
@@ -24,15 +23,8 @@ See: .planning/PROJECT.md (updated 2026-03-22)
 
 ## Current Position
 
-Phase: 5 — Turbulent Wind Physics
-Plan: —
-Status: Roadmap created, not started
-Last activity: 2026-03-22 — Milestone v1.1 roadmap written (Phases 5-8)
-
-```
-Milestone v1.1 Progress
-░░░░░░░░░░░░░░░░░░░░ 0% (0/4 phases)
-```
+Phase: 05 (turbulent-wind-physics) — EXECUTING
+Plan: 2 of 2
 
 ## Performance Metrics
 
@@ -70,6 +62,7 @@ Milestone v1.1 Progress
 | Phase 04-url-persistence P01 | 2 | 1 | 2 |
 | Phase 04-url-persistence P02 | 157 | 3 | 4 |
 | Phase 04-url-persistence P03 | 0 | 1 | 0 |
+| Phase 05 P01 | 2 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -104,6 +97,9 @@ Recent decisions affecting current work:
 - [Phase 04-url-persistence]: history.replaceState used (not pushState) to avoid back-button accumulation; mount effect populates URL immediately on fresh load (D-08)
 - [Phase 04-url-persistence]: ControlPanel Share button reads window.location.href at click time (not passed as prop from App), avoiding stale URL pitfall
 - [Phase 04-url-persistence]: Phase 4 URL persistence feature verified by human in real browser — all 6 tests passed
+- [Phase 05-01]: useMemo empty deps [] for onBeforeCompile material — dynamic props update via shaderUniformsRef.current in useFrame to prevent shader recompile stall
+- [Phase 05-01]: Fragment dFdx/dFdy derivative normals replace computeVertexNormals() — simpler, adapts automatically to GPU displacement, adequate for 30x30 mesh
+- [Phase 05-01]: Noise amplitude scaled by 0.3 factor — intensity=1.0 reads as gusty breeze (~0.3 world units), intensity>1.0 unclamped (chaos mode per D-10)
 
 ### Critical Decisions for v1.1 (from research)
 
@@ -128,7 +124,7 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-22T22:14:12.324Z
-Stopped at: Phase 5 UI-SPEC approved
-Resume file: .planning/phases/05-turbulent-wind-physics/05-UI-SPEC.md
+Last session: 2026-03-22T22:31:55.296Z
+Stopped at: Completed 05-01-PLAN.md — GPU ClothMesh displacement with fBM turbulence
+Resume file: None
 Next action: `/gsd:plan-phase 5`

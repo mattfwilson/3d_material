@@ -96,7 +96,7 @@ Plans:
   4. User sees large slow gusts and small fast ripples simultaneously — the motion has visible layered complexity
 **Plans**: 2 plans
 Plans:
-- [ ] 05-01-PLAN.md — GPU shader migration: move all displacement to GLSL vertex shader with fBM simplex noise turbulence
+- [x] 05-01-PLAN.md — GPU shader migration: move all displacement to GLSL vertex shader with fBM simplex noise turbulence
 - [ ] 05-02-PLAN.md — Wind section UI in ControlPanel + visual verification checkpoint
 
 ### Phase 6: Fabric Preset State and Physics
@@ -143,7 +143,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 2. Cloth Physics and Geometry | 3/4 | In Progress|  |
 | 3. Material and Lighting Controls | 2/3 | In Progress|  |
 | 4. URL Persistence | 3/3 | Complete   | 2026-03-22 |
-| 5. Turbulent Wind Physics | 0/2 | Not started | - |
+| 5. Turbulent Wind Physics | 1/2 | In Progress|  |
 | 6. Fabric Preset State and Physics | 0/TBD | Not started | - |
 | 7. Per-Fabric Shader Realism | 0/TBD | Not started | - |
 | 8. URL Codec v2 | 0/TBD | Not started | - |
