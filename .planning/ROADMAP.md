@@ -4,6 +4,8 @@
 
 Build a browser-based cloth material editor in four dependency-ordered phases. Phase 1 establishes the WebGL rendering foundation everything else runs on. Phase 2 brings the cloth to life with physics-driven continuous animation and geometry controls. Phase 3 wires all material and lighting parameters to an interactive control panel. Phase 4 closes the core loop with shareable URL persistence. When Phase 4 is done, a motion designer can open the tool, tune a convincing animated cloth, and share it via link — no code required.
 
+Milestone v1.1 (Phases 5-8) adds fabric realism: turbulent wind physics, fabric-type presets with distinct physics and shading per type, and a v2 URL codec that encodes the new parameters backwards-compatibly.
+
 ## Phases
 
 **Phase Numbering:**
@@ -16,6 +18,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 2: Cloth Physics and Geometry** - Continuously animated cloth mesh with motion and geometry controls
 - [ ] **Phase 3: Material and Lighting Controls** - Full visual parameter panel: color, sheen, roughness, pattern, lighting, reset, labels
 - [x] **Phase 4: URL Persistence** - Shareable URL that fully restores the exact cloth configuration (completed 2026-03-22)
+- [ ] **Phase 5: Turbulent Wind Physics** - Noise-based turbulent cloth motion with intensity and speed controls
+- [ ] **Phase 6: Fabric Preset State and Physics** - Silk/Denim/Canvas/Velvet preset buttons that apply distinct physics profiles
+- [ ] **Phase 7: Per-Fabric Shader Realism** - Visually distinct shader per fabric type: silk sheen, denim weave, velvet nap, canvas matte
+- [ ] **Phase 8: URL Codec v2** - Backwards-compatible URL encoding of fabric type and new v1.1 parameters
 
 ## Phase Details
 
@@ -79,10 +85,54 @@ Plans:
 - [x] 04-02-PLAN.md — Wire URL persistence into App.tsx + Share button in ControlPanel
 - [x] 04-03-PLAN.md — Visual verification of complete Phase 4 (checkpoint)
 
+### Phase 5: Turbulent Wind Physics
+**Goal**: Fabric moves with organic, unpredictable turbulence driven by simplex noise instead of a mechanical sine wave, with user controls for intensity and speed
+**Depends on**: Phase 4
+**Requirements**: WIND-01, WIND-02, WIND-03, WIND-04
+**Success Criteria** (what must be TRUE):
+  1. User sees fabric motion that feels organic and irregular — no visible repeating wave cycle
+  2. User can drag the turbulence intensity slider and the cloth motion shifts from gentle flutter to chaotic churn
+  3. User can drag the wind speed slider and the tempo of the turbulent motion increases or decreases noticeably
+  4. User sees large slow gusts and small fast ripples simultaneously — the motion has visible layered complexity
+**Plans**: TBD
+
+### Phase 6: Fabric Preset State and Physics
+**Goal**: Four named fabric presets (Silk, Denim, Canvas, Velvet) each apply a distinct physics profile, making cloth behavior immediately and visibly different between fabric types
+**Depends on**: Phase 5
+**Requirements**: FABR-01, FABR-02
+**Success Criteria** (what must be TRUE):
+  1. User sees four fabric type buttons (Silk, Denim, Canvas, Velvet) and can click any to switch the active type
+  2. Switching to Silk produces noticeably lighter, faster-responding cloth motion compared to Canvas or Denim
+  3. Switching to Denim or Canvas produces visibly stiffer cloth that resists the wind more than Silk
+  4. Switching to Velvet produces heavier cloth with dampened, slower-settling motion
+**Plans**: TBD
+
+### Phase 7: Per-Fabric Shader Realism
+**Goal**: Each fabric type renders with a visually distinct shader that communicates the physical character of that fabric to a first-time user
+**Depends on**: Phase 6
+**Requirements**: FABR-03, SHAD-01, SHAD-02, SHAD-03, SHAD-04
+**Success Criteria** (what must be TRUE):
+  1. Silk fabric renders with a tight directional highlight that shifts as the cloth moves — it reads as silky without being told what it is
+  2. Velvet fabric renders with a wide retroreflective sheen at cloth edges — it reads as fabric nap
+  3. Denim fabric renders with visible weave texture and high roughness — it reads as stiff woven cloth
+  4. Canvas fabric renders as distinctly more matte than denim — two otherwise similar fabrics are visually distinguishable
+  5. Switching between any two fabric types produces an immediate, clearly visible change in surface appearance
+**Plans**: TBD
+
+### Phase 8: URL Codec v2
+**Goal**: Shared URLs encode the complete v1.1 material state including fabric type, and all existing v1.0 shared URLs continue to load correctly
+**Depends on**: Phase 7
+**Requirements**: UX-05
+**Success Criteria** (what must be TRUE):
+  1. User shares a URL after selecting Velvet preset and the recipient opens it and sees Velvet — not a default fabric type
+  2. A v1.0 shared URL (without fabric type encoded) opens in the updated tool and loads correctly with sensible defaults for new fields
+  3. The v2 URL is still compact enough to share in a chat message without truncation
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -90,3 +140,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 2. Cloth Physics and Geometry | 3/4 | In Progress|  |
 | 3. Material and Lighting Controls | 2/3 | In Progress|  |
 | 4. URL Persistence | 3/3 | Complete   | 2026-03-22 |
+| 5. Turbulent Wind Physics | 0/TBD | Not started | - |
+| 6. Fabric Preset State and Physics | 0/TBD | Not started | - |
+| 7. Per-Fabric Shader Realism | 0/TBD | Not started | - |
+| 8. URL Codec v2 | 0/TBD | Not started | - |

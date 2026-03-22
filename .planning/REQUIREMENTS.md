@@ -129,12 +129,24 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UX-04 | Phase 3 | Complete |
 | UX-01 | Phase 4 | Complete |
 | UX-02 | Phase 4 | Complete |
+| WIND-01 | Phase 5 | Pending |
+| WIND-02 | Phase 5 | Pending |
+| WIND-03 | Phase 5 | Pending |
+| WIND-04 | Phase 5 | Pending |
+| FABR-01 | Phase 6 | Pending |
+| FABR-02 | Phase 6 | Pending |
+| FABR-03 | Phase 7 | Pending |
+| SHAD-01 | Phase 7 | Pending |
+| SHAD-02 | Phase 7 | Pending |
+| SHAD-03 | Phase 7 | Pending |
+| SHAD-04 | Phase 7 | Pending |
+| UX-05 | Phase 8 | Pending |
 
 **Coverage:**
-- v1 requirements: 20 total
-- Mapped to phases: 20
+- v1 requirements: 20 total — mapped to phases: 20
+- v1.1 requirements: 12 total — mapped to phases: 12
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-03-19*
-*Last updated: 2026-03-22 after v1.1 Fabric Realism milestone definition*
+*Last updated: 2026-03-22 — v1.1 roadmap created; Phases 5-8 traceability added*

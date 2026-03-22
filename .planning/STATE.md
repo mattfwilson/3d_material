@@ -2,11 +2,11 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fabric Realism
-status: defining_requirements
-stopped_at: Milestone v1.1 started — defining requirements
+status: roadmap_ready
+stopped_at: Roadmap created — ready to plan Phase 5
 last_updated: "2026-03-22T00:00:00.000Z"
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -16,17 +16,22 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-03-20)
+See: .planning/PROJECT.md (updated 2026-03-22)
 
 **Core value:** A motion designer can dial in a convincing animated cloth material with no code and instantly share it via link.
-**Current focus:** Phase 04 — url-persistence
+**Current focus:** Phase 05 — turbulent-wind-physics
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 5 — Turbulent Wind Physics
 Plan: —
-Status: Defining requirements
-Last activity: 2026-03-22 — Milestone v1.1 Fabric Realism started
+Status: Roadmap created, not started
+Last activity: 2026-03-22 — Milestone v1.1 roadmap written (Phases 5-8)
+
+```
+Milestone v1.1 Progress
+░░░░░░░░░░░░░░░░░░░░ 0% (0/4 phases)
+```
 
 ## Performance Metrics
 
@@ -48,18 +53,22 @@ Last activity: 2026-03-22 — Milestone v1.1 Fabric Realism started
 - Trend: -
 
 *Updated after each plan completion*
-| Phase 01-renderer-foundation P01 | 45 | 3 tasks | 9 files |
-| Phase 02-cloth-physics-and-geometry P01 | 339 | 2 tasks | 5 files |
-| Phase 02-cloth-physics-and-geometry P02 | 3 | 2 tasks | 6 files |
-| Phase 02-cloth-physics-and-geometry P03 | 1 | 1 tasks | 0 files |
-| Phase 02-cloth-physics-and-geometry P04 | 5 | 1 tasks | 1 files |
-| Phase 03-material-and-lighting-controls P01 | 312 | 3 tasks | 8 files |
-| Phase 03-material-and-lighting-controls P02 | 2 | 2 tasks | 2 files |
-| Phase 03-material-and-lighting-controls P03 | 1 | 1 tasks | 0 files |
-| Phase 04-url-persistence P01 | 2 | 1 tasks | 2 files |
-| Phase 04-url-persistence P02 | 157 | 3 tasks | 4 files |
-| Phase 04-url-persistence P03 | 0 | 1 tasks | 0 files |
-| Phase 04-url-persistence P03 | 0 | 1 tasks | 0 files |
+
+**v1.0 Historical (for calibration):**
+
+| Phase | Tool Calls | Tasks | Files |
+|-------|-----------|-------|-------|
+| Phase 01-renderer-foundation P01 | 45 | 3 | 9 |
+| Phase 02-cloth-physics-and-geometry P01 | 339 | 2 | 5 |
+| Phase 02-cloth-physics-and-geometry P02 | 3 | 2 | 6 |
+| Phase 02-cloth-physics-and-geometry P03 | 1 | 1 | 0 |
+| Phase 02-cloth-physics-and-geometry P04 | 5 | 1 | 1 |
+| Phase 03-material-and-lighting-controls P01 | 312 | 3 | 8 |
+| Phase 03-material-and-lighting-controls P02 | 2 | 2 | 2 |
+| Phase 03-material-and-lighting-controls P03 | 1 | 1 | 0 |
+| Phase 04-url-persistence P01 | 2 | 1 | 2 |
+| Phase 04-url-persistence P02 | 157 | 3 | 4 |
+| Phase 04-url-persistence P03 | 0 | 1 | 0 |
 
 ## Accumulated Context
 
@@ -94,19 +103,31 @@ Recent decisions affecting current work:
 - [Phase 04-url-persistence]: history.replaceState used (not pushState) to avoid back-button accumulation; mount effect populates URL immediately on fresh load (D-08)
 - [Phase 04-url-persistence]: ControlPanel Share button reads window.location.href at click time (not passed as prop from App), avoiding stale URL pitfall
 - [Phase 04-url-persistence]: Phase 4 URL persistence feature verified by human in real browser — all 6 tests passed
-- [Phase 04-url-persistence]: Phase 4 URL persistence feature verified by human in real browser — all 6 tests passed
+
+### Critical Decisions for v1.1 (from research)
+
+- [v1.1 arch]: Add noise as an additive turbulence layer on top of the existing wave — do NOT replace sine with noise (would lose positional history and cause visible snap)
+- [v1.1 arch]: Consolidate existing `weavePreset` (texture-only) into unified `fabricType` field at Phase 6 start — do not extend both in parallel
+- [v1.1 arch]: Physics params must be passed as a grouped object prop to ClothMesh, not individually — avoids prop explosion and render cascade in useFrame loop
+- [v1.1 arch]: Physics parameters read inside useFrame must use refs, not reactive props (R3F performance pattern)
+- [v1.1 arch]: Pre-create one MeshPhysicalMaterial instance per fabric type at app startup — assign by reference on switch, never mutate (prevents shader recompile stall)
+- [v1.1 arch]: URL codec v2 appends new floats at positions 19+ only — never reorder existing fields; implement version-aware decode with v1 fallback at Phase 8
+- [v1.1 arch]: Evaluate simplex noise at a coarser spatial grid and interpolate to fill mesh vertices — one noise call per grid cell, not one per vertex (CPU budget)
+- [v1.1 risk]: Profile noise evaluation on mid-range hardware before adding octaves — target < 2ms physics loop
 
 ### Pending Todos
 
-None yet.
+None.
 
 ### Blockers/Concerns
 
-- [Phase 2]: Profile JS Verlet at 30x20 vertices early. If physics loop exceeds 4ms, switch to GPU path before wiring any UI controls.
-- [Phase 3]: Verify Leva 0.9.x currency before starting (`npm info leva version`). Fallback is Tweakpane with a thin React binding layer.
+- [Phase 5]: Profile simplex noise cost on a mid-range Windows laptop before finalizing octave count. If physics loop exceeds 2ms, apply spatial grid + interpolation mitigation.
+- [Phase 7]: Validate velvet sheen via built-in MeshPhysicalMaterial sheen properties before installing three-custom-shader-material. CSM is a conditional upgrade only.
+- [Phase 7]: Verify MeshPhysicalMaterial.anisotropy is wired in existing ClothMesh.tsx before relying on it for silk — property added in Three.js r154, project uses ^0.183.
 
 ## Session Continuity
 
-Last session: 2026-03-22T06:38:41.233Z
-Stopped at: Completed 04-url-persistence plan 03 — Phase 4 complete
+Last session: 2026-03-22
+Stopped at: Roadmap for v1.1 (Phases 5-8) created
 Resume file: None
+Next action: `/gsd:plan-phase 5`
