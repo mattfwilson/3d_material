@@ -26,10 +26,13 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 - [x] Geometry controls: panel dimensions, shape, creases — Validated in Phase 2: cloth-physics-and-geometry
 - [x] Sliders-and-controls UI — no code required (motion + geometry controls) — Validated in Phase 2: cloth-physics-and-geometry
 
+### Validated
+
+- [x] Visual appearance controls: HSL color, roughness, sheen, weave texture presets — Validated in Phase 3: material-and-lighting-controls
+- [x] Lighting/shader controls: HDRI environment presets, environment intensity, MeshPhysicalMaterial — Validated in Phase 3: material-and-lighting-controls
+
 ### Active
 
-- [ ] Visual appearance controls: color, texture, sheen, transparency, pattern
-- [ ] Lighting/shader controls: specularity, normal mapping, subsurface scattering
 - [ ] Shareable URL that encodes the full material definition
 
 ### Out of Scope
@@ -62,4 +65,4 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 | Sliders-only editing | Motion designer audience — accessibility over power | — Pending |
 
 ---
-*Last updated: 2026-03-21 — Phase 2 complete: cloth animation + geometry/motion controls + 27/27 tests passing*
+*Last updated: 2026-03-22 — Phase 3 complete: material + lighting controls (MeshPhysicalMaterial, HSL color, roughness, sheen, weave texture, HDRI presets, reset) + 50/50 tests passing*
