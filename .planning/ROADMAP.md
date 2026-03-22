@@ -61,7 +61,7 @@ Plans:
   5. User can click a reset button and all parameters return to their default values in one action
 **Plans**: 3 plans
 Plans:
-- [ ] 03-01-PLAN.md — Material rendering pipeline: MeshPhysicalMaterial upgrade, useWeaveTexture hook, HDRI Environment, Phase 3 state
+- [x] 03-01-PLAN.md — Material rendering pipeline: MeshPhysicalMaterial upgrade, useWeaveTexture hook, HDRI Environment, Phase 3 state
 - [ ] 03-02-PLAN.md — Control panel UI: Material section, Lighting section, Reset button, tests
 - [ ] 03-03-PLAN.md — Visual verification of complete Phase 3 (checkpoint)
 
@@ -84,5 +84,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Renderer Foundation | 1/1 | Complete   | 2026-03-20 |
 | 2. Cloth Physics and Geometry | 3/4 | In Progress|  |
-| 3. Material and Lighting Controls | 0/3 | Not started | - |
+| 3. Material and Lighting Controls | 1/3 | In Progress|  |
 | 4. URL Persistence | 0/TBD | Not started | - |

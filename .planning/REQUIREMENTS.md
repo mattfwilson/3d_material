@@ -20,10 +20,10 @@
 
 ### Visual Appearance
 
-- [ ] **VISU-01**: User can set cloth base color via color picker
-- [ ] **VISU-02**: User can control surface roughness (matte vs. glossy) via slider
-- [ ] **VISU-03**: User can control specularity / sheen (fabric luster) via slider
-- [ ] **VISU-04**: User can select fabric pattern/weave type (silk, denim, canvas) via control
+- [x] **VISU-01**: User can set cloth base color via color picker
+- [x] **VISU-02**: User can control surface roughness (matte vs. glossy) via slider
+- [x] **VISU-03**: User can control specularity / sheen (fabric luster) via slider
+- [x] **VISU-04**: User can select fabric pattern/weave type (silk, denim, canvas) via control
 
 ### Geometry
 
@@ -33,8 +33,8 @@
 
 ### Lighting
 
-- [ ] **LGHT-01**: User sees cloth lit with ambient + key light with adjustable intensity
-- [ ] **LGHT-02**: User can select/switch HDRI environment map for photorealistic lighting
+- [x] **LGHT-01**: User sees cloth lit with ambient + key light with adjustable intensity
+- [x] **LGHT-02**: User can select/switch HDRI environment map for photorealistic lighting
 
 ### Core UX
 
@@ -94,12 +94,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | GEOM-01 | Phase 2 | Complete |
 | GEOM-02 | Phase 2 | Complete |
 | GEOM-03 | Phase 2 | Complete |
-| VISU-01 | Phase 3 | Pending |
-| VISU-02 | Phase 3 | Pending |
-| VISU-03 | Phase 3 | Pending |
-| VISU-04 | Phase 3 | Pending |
-| LGHT-01 | Phase 3 | Pending |
-| LGHT-02 | Phase 3 | Pending |
+| VISU-01 | Phase 3 | Complete |
+| VISU-02 | Phase 3 | Complete |
+| VISU-03 | Phase 3 | Complete |
+| VISU-04 | Phase 3 | Complete |
+| LGHT-01 | Phase 3 | Complete |
+| LGHT-02 | Phase 3 | Complete |
 | UX-03 | Phase 3 | Pending |
 | UX-04 | Phase 3 | Pending |
 | UX-01 | Phase 4 | Pending |
