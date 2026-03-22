@@ -10,6 +10,12 @@ interface ClothMeshProps {
   flutterSpeed: number
   windDirection: number  // degrees — converted to radians internally
   creaseDepth: number
+  // Phase 3 material props
+  color: string          // CSS hsl() string e.g. "hsl(0, 0%, 75%)"
+  roughness: number      // 0.0-1.0
+  sheen: number          // 0.0-1.0
+  normalMap: THREE.Texture | null  // DataTexture from useWeaveTexture
+  weaveDepth: number     // normalScale multiplier
 }
 
 export function ClothMesh({
@@ -21,6 +27,11 @@ export function ClothMesh({
   flutterSpeed,
   windDirection,
   creaseDepth,
+  color,
+  roughness,
+  sheen,
+  normalMap,
+  weaveDepth,
 }: ClothMeshProps) {
   useFrame(({ clock }) => {
     const geo = geometryRef.current
@@ -65,7 +76,18 @@ export function ClothMesh({
   return (
     <mesh rotation-x={-Math.PI / 12}>
       <planeGeometry ref={geometryRef} args={[width, height, 30, 30]} />
-      <meshStandardMaterial color="#c0c0c0" roughness={0.6} metalness={0} side={THREE.DoubleSide} />
+      <meshPhysicalMaterial
+        color={color}
+        roughness={roughness}
+        metalness={0}
+        sheen={sheen}
+        sheenColor="#ffffff"
+        sheenRoughness={0.3}
+        normalMap={normalMap}
+        normalScale-x={weaveDepth}
+        normalScale-y={weaveDepth}
+        side={THREE.DoubleSide}
+      />
     </mesh>
   )
 }
