@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-03-22T00:51:33.485Z"
+stopped_at: Completed 02-04-PLAN.md
+last_updated: "2026-03-22T01:45:11.845Z"
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 4
-  completed_plans: 4
+  total_plans: 5
+  completed_plans: 5
 ---
 
 # Project State
@@ -24,7 +24,7 @@ See: .planning/PROJECT.md (updated 2026-03-20)
 ## Current Position
 
 Phase: 02 (cloth-physics-and-geometry) — EXECUTING
-Plan: 3 of 3
+Plan: 2 of 4
 
 ## Performance Metrics
 
@@ -50,6 +50,7 @@ Plan: 3 of 3
 | Phase 02-cloth-physics-and-geometry P01 | 339 | 2 tasks | 5 files |
 | Phase 02-cloth-physics-and-geometry P02 | 3 | 2 tasks | 6 files |
 | Phase 02-cloth-physics-and-geometry P03 | 1 | 1 tasks | 0 files |
+| Phase 02-cloth-physics-and-geometry P04 | 5 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,7 @@ Recent decisions affecting current work:
 - [Phase 02-cloth-physics-and-geometry]: Unicode unit chars (° and ×) must use JSX expressions not string attributes to render correctly
 - [Phase 02-cloth-physics-and-geometry]: jest-dom setupFiles required in vitest.config.ts for @testing-library/react DOM matchers
 - [Phase 02-cloth-physics-and-geometry]: Phase 2 complete — all 6 must-have truths verified by user in browser
+- [Phase 02-cloth-physics-and-geometry]: ClothMesh tests assert pos.getZ(i) for displacement; Y is rest-pose height (never overwritten), Z is wave+crease axis; pinning test checks Z only; crease test uses amplitude=0 for deterministic isolation
 
 ### Pending Todos
 
@@ -84,6 +86,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-22T00:51:33.482Z
-Stopped at: Completed 02-03-PLAN.md
+Last session: 2026-03-22T01:45:11.843Z
+Stopped at: Completed 02-04-PLAN.md
 Resume file: None

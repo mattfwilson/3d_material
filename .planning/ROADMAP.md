@@ -47,7 +47,7 @@ Plans:
 - [x] 02-01-PLAN.md — Implement useFrame wave loop in ClothMesh + lift state to App + wire Scene props
 - [x] 02-02-PLAN.md — Build ControlPanel component with sliders and preset selector, wire to App
 - [x] 02-03-PLAN.md — Visual verification of complete Phase 2 (checkpoint)
-- [ ] 02-04-PLAN.md — Fix ClothMesh test suite axis mismatch (gap closure)
+- [x] 02-04-PLAN.md — Fix ClothMesh test suite axis mismatch (gap closure)
 
 ### Phase 3: Material and Lighting Controls
 **Goal**: Users can tune every visual property of the cloth — color, surface finish, fabric pattern, and lighting — through a labeled control panel with a reset button
