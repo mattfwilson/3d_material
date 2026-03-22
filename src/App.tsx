@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useState, Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Scene } from './components/Scene'
 import { ControlPanel } from './components/ControlPanel'
 
 type Preset = 'flag' | 'banner' | 'draped'
+type WeavePreset = 'silk' | 'denim' | 'canvas'
+type HdriPreset = 'studio' | 'sunset' | 'city' | 'night'
 
 const PRESET_DIMENSIONS: Record<Preset, { width: number; height: number }> = {
   flag: { width: 3, height: 2 },
@@ -11,15 +13,55 @@ const PRESET_DIMENSIONS: Record<Preset, { width: number; height: number }> = {
   draped: { width: 2, height: 2 },
 }
 
+export const DEFAULTS = {
+  frequency: 2.0,
+  amplitude: 0.15,
+  flutterSpeed: 1.0,
+  windDirection: 0,
+  width: 3.0,
+  height: 2.0,
+  creaseDepth: 0.0,
+  preset: 'flag' as Preset,
+  hue: 0,
+  saturation: 0,
+  lightness: 75,
+  roughness: 0.6,
+  sheen: 0.0,
+  weavePreset: 'canvas' as WeavePreset,
+  weaveScale: 8,
+  weaveDepth: 0.3,
+  weaveAngle: 0,
+  hdriPreset: 'studio' as HdriPreset,
+  envIntensity: 1.0,
+}
+
+const WEAVE_PRESETS: Record<WeavePreset, { scale: number; depth: number; angle: number }> = {
+  silk:   { scale: 2,  depth: 0.15, angle: 45 },
+  denim:  { scale: 8,  depth: 0.4,  angle: 30 },
+  canvas: { scale: 12, depth: 0.7,  angle: 0  },
+}
+
 export default function App() {
-  const [frequency, setFrequency] = useState(2.0)
-  const [amplitude, setAmplitude] = useState(0.15)
-  const [flutterSpeed, setFlutterSpeed] = useState(1.0)
-  const [windDirection, setWindDirection] = useState(0)
-  const [width, setWidth] = useState(3.0)
-  const [height, setHeight] = useState(2.0)
-  const [creaseDepth, setCreaseDepth] = useState(0.0)
-  const [preset, setPreset] = useState<Preset>('flag')
+  const [frequency, setFrequency] = useState(DEFAULTS.frequency)
+  const [amplitude, setAmplitude] = useState(DEFAULTS.amplitude)
+  const [flutterSpeed, setFlutterSpeed] = useState(DEFAULTS.flutterSpeed)
+  const [windDirection, setWindDirection] = useState(DEFAULTS.windDirection)
+  const [width, setWidth] = useState(DEFAULTS.width)
+  const [height, setHeight] = useState(DEFAULTS.height)
+  const [creaseDepth, setCreaseDepth] = useState(DEFAULTS.creaseDepth)
+  const [preset, setPreset] = useState<Preset>(DEFAULTS.preset)
+  // Phase 3 state
+  const [hue, setHue] = useState(DEFAULTS.hue)
+  const [saturation, setSaturation] = useState(DEFAULTS.saturation)
+  const [lightness, setLightness] = useState(DEFAULTS.lightness)
+  const [roughness, setRoughness] = useState(DEFAULTS.roughness)
+  const [sheen, setSheen] = useState(DEFAULTS.sheen)
+  const [weavePreset, setWeavePreset] = useState<WeavePreset>(DEFAULTS.weavePreset)
+  const [weaveScale, setWeaveScale] = useState(DEFAULTS.weaveScale)
+  const [weaveDepth, setWeaveDepth] = useState(DEFAULTS.weaveDepth)
+  const [weaveAngle, setWeaveAngle] = useState(DEFAULTS.weaveAngle)
+  const [hdriPreset, setHdriPreset] = useState<HdriPreset>(DEFAULTS.hdriPreset)
+  const [envIntensity, setEnvIntensity] = useState(DEFAULTS.envIntensity)
 
   const handlePresetChange = (p: Preset) => {
     setPreset(p)
@@ -27,19 +69,61 @@ export default function App() {
     setHeight(PRESET_DIMENSIONS[p].height)
   }
 
+  const handleWeavePresetChange = (p: WeavePreset) => {
+    setWeavePreset(p)
+    setWeaveScale(WEAVE_PRESETS[p].scale)
+    setWeaveDepth(WEAVE_PRESETS[p].depth)
+    setWeaveAngle(WEAVE_PRESETS[p].angle)
+  }
+
+  const handleReset = () => {
+    if (!window.confirm('Reset all parameters to defaults?')) return
+    setFrequency(DEFAULTS.frequency)
+    setAmplitude(DEFAULTS.amplitude)
+    setFlutterSpeed(DEFAULTS.flutterSpeed)
+    setWindDirection(DEFAULTS.windDirection)
+    setWidth(DEFAULTS.width)
+    setHeight(DEFAULTS.height)
+    setCreaseDepth(DEFAULTS.creaseDepth)
+    setPreset(DEFAULTS.preset)
+    setHue(DEFAULTS.hue)
+    setSaturation(DEFAULTS.saturation)
+    setLightness(DEFAULTS.lightness)
+    setRoughness(DEFAULTS.roughness)
+    setSheen(DEFAULTS.sheen)
+    setWeavePreset(DEFAULTS.weavePreset)
+    setWeaveScale(DEFAULTS.weaveScale)
+    setWeaveDepth(DEFAULTS.weaveDepth)
+    setWeaveAngle(DEFAULTS.weaveAngle)
+    setHdriPreset(DEFAULTS.hdriPreset)
+    setEnvIntensity(DEFAULTS.envIntensity)
+  }
+
   return (
     <div className="flex w-screen h-screen bg-[#111111]">
       <Canvas className="flex-1" dpr={[1, 2]} camera={{ position: [0, 1, 4], fov: 50 }}>
         <color attach="background" args={['#111111']} />
-        <Scene
-          width={width}
-          height={height}
-          frequency={frequency}
-          amplitude={amplitude}
-          flutterSpeed={flutterSpeed}
-          windDirection={windDirection}
-          creaseDepth={creaseDepth}
-        />
+        <Suspense fallback={null}>
+          <Scene
+            width={width}
+            height={height}
+            frequency={frequency}
+            amplitude={amplitude}
+            flutterSpeed={flutterSpeed}
+            windDirection={windDirection}
+            creaseDepth={creaseDepth}
+            hue={hue}
+            saturation={saturation}
+            lightness={lightness}
+            roughness={roughness}
+            sheen={sheen}
+            weaveScale={weaveScale}
+            weaveDepth={weaveDepth}
+            weaveAngle={weaveAngle}
+            hdriPreset={hdriPreset}
+            envIntensity={envIntensity}
+          />
+        </Suspense>
       </Canvas>
       <ControlPanel
         frequency={frequency} onFrequencyChange={setFrequency}
@@ -50,6 +134,18 @@ export default function App() {
         height={height} onHeightChange={setHeight}
         creaseDepth={creaseDepth} onCreaseDepthChange={setCreaseDepth}
         preset={preset} onPresetChange={handlePresetChange}
+        hue={hue} onHueChange={setHue}
+        saturation={saturation} onSaturationChange={setSaturation}
+        lightness={lightness} onLightnessChange={setLightness}
+        roughness={roughness} onRoughnessChange={setRoughness}
+        sheen={sheen} onSheenChange={setSheen}
+        weavePreset={weavePreset} onWeavePresetChange={handleWeavePresetChange}
+        weaveScale={weaveScale} onWeaveScaleChange={setWeaveScale}
+        weaveDepth={weaveDepth} onWeaveDepthChange={setWeaveDepth}
+        weaveAngle={weaveAngle} onWeaveAngleChange={setWeaveAngle}
+        hdriPreset={hdriPreset} onHdriPresetChange={setHdriPreset}
+        envIntensity={envIntensity} onEnvIntensityChange={setEnvIntensity}
+        onResetAll={handleReset}
       />
     </div>
   )

@@ -1,6 +1,9 @@
 type Preset = 'flag' | 'banner' | 'draped'
+type WeavePreset = 'silk' | 'denim' | 'canvas'
+type HdriPreset = 'studio' | 'sunset' | 'city' | 'night'
 
 interface ControlPanelProps {
+  // Phase 2 (existing)
   frequency: number; onFrequencyChange: (v: number) => void
   amplitude: number; onAmplitudeChange: (v: number) => void
   flutterSpeed: number; onFlutterSpeedChange: (v: number) => void
@@ -9,6 +12,19 @@ interface ControlPanelProps {
   height: number; onHeightChange: (v: number) => void
   creaseDepth: number; onCreaseDepthChange: (v: number) => void
   preset: Preset; onPresetChange: (p: Preset) => void
+  // Phase 3
+  hue: number; onHueChange: (v: number) => void
+  saturation: number; onSaturationChange: (v: number) => void
+  lightness: number; onLightnessChange: (v: number) => void
+  roughness: number; onRoughnessChange: (v: number) => void
+  sheen: number; onSheenChange: (v: number) => void
+  weavePreset: WeavePreset; onWeavePresetChange: (p: WeavePreset) => void
+  weaveScale: number; onWeaveScaleChange: (v: number) => void
+  weaveDepth: number; onWeaveDepthChange: (v: number) => void
+  weaveAngle: number; onWeaveAngleChange: (v: number) => void
+  hdriPreset: HdriPreset; onHdriPresetChange: (p: HdriPreset) => void
+  envIntensity: number; onEnvIntensityChange: (v: number) => void
+  onResetAll: () => void
 }
 
 interface SliderProps {
