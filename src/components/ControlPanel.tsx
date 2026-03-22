@@ -56,20 +56,31 @@ function Slider({ label, value, min, max, step, format, unit = '', onChange }: S
   )
 }
 
-function PresetSelector({ preset, onPresetChange }: { preset: Preset; onPresetChange: (p: Preset) => void }) {
-  const presets: Preset[] = ['flag', 'banner', 'draped']
+function ButtonGroup<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  labels,
+}: {
+  options: readonly T[]
+  value: T
+  onChange: (v: T) => void
+  label: string
+  labels?: Record<string, string>
+}) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs text-neutral-400">Preset</span>
+      <span className="text-xs text-neutral-400">{label}</span>
       <div className="flex gap-2">
-        {presets.map(p => (
+        {options.map(opt => (
           <button
-            key={p}
-            data-active={preset === p}
-            onClick={() => onPresetChange(p)}
+            key={opt}
+            data-active={value === opt}
+            onClick={() => onChange(opt)}
             className="flex-1 py-1 text-xs rounded border border-neutral-600 data-[active=true]:border-white data-[active=true]:text-white text-neutral-400"
           >
-            {p.charAt(0).toUpperCase() + p.slice(1)}
+            {labels?.[opt] ?? (opt.charAt(0).toUpperCase() + opt.slice(1))}
           </button>
         ))}
       </div>
@@ -77,9 +88,22 @@ function PresetSelector({ preset, onPresetChange }: { preset: Preset; onPresetCh
   )
 }
 
+const HDRI_LABELS: Record<HdriPreset, string> = {
+  studio: 'Studio',
+  sunset: 'Warm',
+  city: 'Cool',
+  night: 'Night',
+}
+
 export function ControlPanel(props: ControlPanelProps) {
   return (
     <div className="w-64 h-screen bg-[#1e1e1e] flex flex-col gap-6 p-4 pt-8 pb-8 overflow-y-auto">
+      <button
+        onClick={props.onResetAll}
+        className="w-full py-2 text-xs font-semibold text-white bg-red-500 rounded hover:bg-red-600 mb-6"
+      >
+        Reset All Parameters
+      </button>
       <section>
         <h2 className="text-base font-semibold text-white mb-4">Motion</h2>
         <div className="flex flex-col gap-2">
@@ -96,13 +120,64 @@ export function ControlPanel(props: ControlPanelProps) {
       <section>
         <h2 className="text-base font-semibold text-white mb-4">Geometry</h2>
         <div className="flex flex-col gap-2">
-          <PresetSelector preset={props.preset} onPresetChange={props.onPresetChange} />
+          <ButtonGroup<Preset>
+            options={['flag', 'banner', 'draped'] as const}
+            value={props.preset}
+            onChange={props.onPresetChange}
+            label="Preset"
+          />
           <Slider label="Width" value={props.width} min={0.5} max={6} step={0.1}
             format={v => v.toFixed(1)} unit="u" onChange={props.onWidthChange} />
           <Slider label="Height" value={props.height} min={0.5} max={6} step={0.1}
             format={v => v.toFixed(1)} unit="u" onChange={props.onHeightChange} />
           <Slider label="Crease Depth" value={props.creaseDepth} min={-0.5} max={0.5} step={0.01}
             format={v => v.toFixed(2)} onChange={props.onCreaseDepthChange} />
+        </div>
+      </section>
+      <section>
+        <h2 className="text-base font-semibold text-white mb-4">Material</h2>
+        <div className="flex flex-col gap-2">
+          <Slider label="Hue" value={props.hue} min={0} max={360} step={1}
+            format={v => v.toFixed(0)} unit="°" onChange={props.onHueChange} />
+          <Slider label="Saturation" value={props.saturation} min={0} max={100} step={1}
+            format={v => v.toFixed(0)} unit="%" onChange={props.onSaturationChange} />
+          <Slider label="Lightness" value={props.lightness} min={0} max={100} step={1}
+            format={v => v.toFixed(0)} unit="%" onChange={props.onLightnessChange} />
+          <div
+            className="w-full h-6 rounded border border-neutral-600"
+            style={{ backgroundColor: `hsl(${props.hue}, ${props.saturation}%, ${props.lightness}%)` }}
+            data-testid="color-swatch"
+          />
+          <Slider label="Roughness" value={props.roughness} min={0} max={1} step={0.01}
+            format={v => v.toFixed(2)} onChange={props.onRoughnessChange} />
+          <Slider label="Sheen" value={props.sheen} min={0} max={1} step={0.01}
+            format={v => v.toFixed(2)} onChange={props.onSheenChange} />
+          <ButtonGroup<WeavePreset>
+            options={['silk', 'denim', 'canvas'] as const}
+            value={props.weavePreset}
+            onChange={props.onWeavePresetChange}
+            label="Weave"
+          />
+          <Slider label="Weave Scale" value={props.weaveScale} min={1} max={20} step={0.5}
+            format={v => v.toFixed(1)} onChange={props.onWeaveScaleChange} />
+          <Slider label="Weave Depth" value={props.weaveDepth} min={0} max={1} step={0.01}
+            format={v => v.toFixed(2)} onChange={props.onWeaveDepthChange} />
+          <Slider label="Weave Angle" value={props.weaveAngle} min={0} max={90} step={1}
+            format={v => v.toFixed(0)} unit="°" onChange={props.onWeaveAngleChange} />
+        </div>
+      </section>
+      <section>
+        <h2 className="text-base font-semibold text-white mb-4">Lighting</h2>
+        <div className="flex flex-col gap-2">
+          <ButtonGroup<HdriPreset>
+            options={['studio', 'sunset', 'city', 'night'] as const}
+            value={props.hdriPreset}
+            onChange={props.onHdriPresetChange}
+            label="Environment"
+            labels={HDRI_LABELS}
+          />
+          <Slider label="Env Intensity" value={props.envIntensity} min={0} max={3} step={0.05}
+            format={v => v.toFixed(2)} unit={'\u00d7'} onChange={props.onEnvIntensityChange} />
         </div>
       </section>
     </div>
