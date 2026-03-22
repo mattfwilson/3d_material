@@ -43,6 +43,32 @@
 - [x] **UX-03**: User can reset all parameters to defaults with a single button
 - [x] **UX-04**: All sliders display visible parameter labels and current values
 
+## v1.1 Requirements
+
+### Wind Turbulence
+
+- [ ] **WIND-01**: User sees fabric move with organic, unpredictable motion — not a uniform repeating wave
+- [ ] **WIND-02**: User can control turbulence intensity (how chaotic/random the motion is) via slider
+- [ ] **WIND-03**: User can control wind speed (tempo of turbulent motion) via slider
+- [ ] **WIND-04**: User sees layered wind behavior — large slow gusts and fine fast flutter simultaneously
+
+### Fabric Presets
+
+- [ ] **FABR-01**: User can select a fabric type (Silk, Denim, Canvas, Velvet) via preset buttons
+- [ ] **FABR-02**: Selecting a fabric preset applies distinct physics properties (stiffness, weight, damping)
+- [ ] **FABR-03**: Selecting a fabric preset applies distinct visual shader settings for that fabric type
+
+### Shader Realism
+
+- [ ] **SHAD-01**: Silk preset renders with directional specular highlight (anisotropy) that reads as silky
+- [ ] **SHAD-02**: Velvet preset renders with retroreflective sheen that reads as fabric nap
+- [ ] **SHAD-03**: Denim preset renders with roughness and weave texture that reads as denim
+- [ ] **SHAD-04**: Canvas preset renders with maximum matte roughness distinguishable from denim
+
+### URL Persistence (v1.1 extension)
+
+- [ ] **UX-05**: Sharing a URL encodes the selected fabric type so the recipient sees the same preset
+
 ## v2 Requirements
 
 ### Export
@@ -52,7 +78,6 @@
 
 ### Advanced Motion
 
-- **MOTI-05**: User can control wind turbulence / gust intensity
 - **MOTI-06**: User can set multiple simultaneous wave directions
 
 ### Advanced Visual
@@ -62,7 +87,7 @@
 
 ### Presets
 
-- **PRES-01**: User can browse and load named parameter presets
+- **PRES-01**: User can browse and load user-saved named parameter presets
 - **PRES-02**: User can save current configuration as a named preset
 
 ## Out of Scope
@@ -112,4 +137,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-19*
-*Last updated: 2026-03-20 after roadmap creation*
+*Last updated: 2026-03-22 after v1.1 Fabric Realism milestone definition*
