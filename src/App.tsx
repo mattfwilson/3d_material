@@ -35,6 +35,9 @@ export const DEFAULTS = {
   weaveAngle: 0,
   hdriPreset: 'studio' as HdriPreset,
   envIntensity: 1.0,
+  // Phase 5
+  turbulenceIntensity: 0.3,
+  windSpeed: 1.0,
 }
 
 const WEAVE_PRESETS: Record<WeavePreset, { scale: number; depth: number; angle: number }> = {
@@ -64,6 +67,9 @@ export default function App() {
   const [weaveAngle, setWeaveAngle] = useState(DEFAULTS.weaveAngle)
   const [hdriPreset, setHdriPreset] = useState<HdriPreset>(DEFAULTS.hdriPreset)
   const [envIntensity, setEnvIntensity] = useState(DEFAULTS.envIntensity)
+  // Phase 5 state
+  const [turbulenceIntensity, setTurbulenceIntensity] = useState(DEFAULTS.turbulenceIntensity)
+  const [windSpeed, setWindSpeed] = useState(DEFAULTS.windSpeed)
 
   // Debounce ref for URL write effect
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -162,6 +168,8 @@ export default function App() {
     setWeaveAngle(DEFAULTS.weaveAngle)
     setHdriPreset(DEFAULTS.hdriPreset)
     setEnvIntensity(DEFAULTS.envIntensity)
+    setTurbulenceIntensity(DEFAULTS.turbulenceIntensity)
+    setWindSpeed(DEFAULTS.windSpeed)
   }
 
   return (
@@ -187,6 +195,8 @@ export default function App() {
             weaveAngle={weaveAngle}
             hdriPreset={hdriPreset}
             envIntensity={envIntensity}
+            turbulenceIntensity={turbulenceIntensity}
+            windSpeed={windSpeed}
           />
         </Suspense>
       </Canvas>
@@ -210,6 +220,8 @@ export default function App() {
         weaveAngle={weaveAngle} onWeaveAngleChange={setWeaveAngle}
         hdriPreset={hdriPreset} onHdriPresetChange={setHdriPreset}
         envIntensity={envIntensity} onEnvIntensityChange={setEnvIntensity}
+        turbulenceIntensity={turbulenceIntensity} onTurbulenceIntensityChange={setTurbulenceIntensity}
+        windSpeed={windSpeed} onWindSpeedChange={setWindSpeed}
         onResetAll={handleReset}
       />
     </div>

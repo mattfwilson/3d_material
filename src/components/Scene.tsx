@@ -25,6 +25,9 @@ interface SceneProps {
   weaveAngle: number
   hdriPreset: HdriPreset
   envIntensity: number
+  // Phase 5
+  turbulenceIntensity: number
+  windSpeed: number
 }
 
 export function Scene({
@@ -45,6 +48,8 @@ export function Scene({
   weaveAngle,
   hdriPreset,
   envIntensity,
+  turbulenceIntensity,
+  windSpeed,
 }: SceneProps) {
   const geometryRef = useRef<BufferGeometry>(null!)
   const colorString = `hsl(${hue}, ${saturation}%, ${lightness}%)`
@@ -84,6 +89,8 @@ export function Scene({
         sheen={sheen}
         normalMap={normalMap}
         weaveDepth={weaveDepth}
+        turbulenceIntensity={turbulenceIntensity}
+        windSpeed={windSpeed}
       />
     </>
   )
