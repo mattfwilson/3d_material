@@ -47,10 +47,10 @@
 
 ### Wind Turbulence
 
-- [ ] **WIND-01**: User sees fabric move with organic, unpredictable motion — not a uniform repeating wave
-- [ ] **WIND-02**: User can control turbulence intensity (how chaotic/random the motion is) via slider
-- [ ] **WIND-03**: User can control wind speed (tempo of turbulent motion) via slider
-- [ ] **WIND-04**: User sees layered wind behavior — large slow gusts and fine fast flutter simultaneously
+- [x] **WIND-01**: User sees fabric move with organic, unpredictable motion — not a uniform repeating wave
+- [x] **WIND-02**: User can control turbulence intensity (how chaotic/random the motion is) via slider
+- [x] **WIND-03**: User can control wind speed (tempo of turbulent motion) via slider
+- [x] **WIND-04**: User sees layered wind behavior — large slow gusts and fine fast flutter simultaneously
 
 ### Fabric Presets
 
@@ -69,16 +69,32 @@
 
 - [ ] **UX-05**: Sharing a URL encodes the selected fabric type so the recipient sees the same preset
 
+## v1.2 Requirements
+
+### Multi-Directional Wind
+
+- [ ] **MDIR-01**: User sees wind direction shift organically over time — cloth catches directional changes with visible traveling ripple
+- [ ] **MDIR-02**: Multiple simultaneous wind sources (1–4) produce interference patterns — wrinkles appear in more than one orientation at a time
+- [ ] **MDIR-03**: User can control direction spread (angular range between sources) via slider — tight vs. wide competing forces
+- [ ] **MDIR-04**: User can control direction shift speed (how fast directions drift over time) via slider
+- [ ] **MDIR-05**: User can set number of simultaneous wind sources (1–4) via control
+
+### Wind Presets
+
+- [ ] **WPRE-01**: User can select a named wind preset (Calm Breeze, Crosswind, Storm) that sets all wind parameters at once
+- [ ] **WPRE-02**: Storm preset produces visibly dramatic motion — cloth pulled in competing directions simultaneously
+- [ ] **WPRE-03**: Calm Breeze preset produces gentle, mostly-predictable motion with subtle directional variation
+
+### URL Persistence (v1.2 extension)
+
+- [ ] **WPRE-04**: Sharing a URL encodes the active wind preset and all multi-directional wind parameters
+
 ## v2 Requirements
 
 ### Export
 
 - **EXPO-01**: User can export an animated GIF or video loop
 - **EXPO-02**: User can copy an embed/iframe snippet for web use
-
-### Advanced Motion
-
-- **MOTI-06**: User can set multiple simultaneous wave directions
 
 ### Advanced Visual
 
@@ -129,10 +145,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UX-04 | Phase 3 | Complete |
 | UX-01 | Phase 4 | Complete |
 | UX-02 | Phase 4 | Complete |
-| WIND-01 | Phase 5 | Pending |
-| WIND-02 | Phase 5 | Pending |
-| WIND-03 | Phase 5 | Pending |
-| WIND-04 | Phase 5 | Pending |
+| WIND-01 | Phase 5 | Complete |
+| WIND-02 | Phase 5 | Complete |
+| WIND-03 | Phase 5 | Complete |
+| WIND-04 | Phase 5 | Complete |
 | FABR-01 | Phase 6 | Pending |
 | FABR-02 | Phase 6 | Pending |
 | FABR-03 | Phase 7 | Pending |
@@ -141,12 +157,22 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SHAD-03 | Phase 7 | Pending |
 | SHAD-04 | Phase 7 | Pending |
 | UX-05 | Phase 8 | Pending |
+| MDIR-01 | Phase 9 | Pending |
+| MDIR-02 | Phase 9 | Pending |
+| MDIR-03 | Phase 10 | Pending |
+| MDIR-04 | Phase 10 | Pending |
+| MDIR-05 | Phase 10 | Pending |
+| WPRE-01 | Phase 11 | Pending |
+| WPRE-02 | Phase 11 | Pending |
+| WPRE-03 | Phase 11 | Pending |
+| WPRE-04 | Phase 12 | Pending |
 
 **Coverage:**
 - v1 requirements: 20 total — mapped to phases: 20
 - v1.1 requirements: 12 total — mapped to phases: 12
-- Unmapped: 0 ✓
+- v1.2 requirements: 9 total — mapped to phases: 9
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-19*
-*Last updated: 2026-03-22 — v1.1 roadmap created; Phases 5-8 traceability added*
+*Last updated: 2026-03-22 — v1.2 traceability complete; MDIR-01–05 mapped to Phases 9–10, WPRE-01–04 mapped to Phases 11–12*

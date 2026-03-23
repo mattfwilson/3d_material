@@ -6,6 +6,8 @@ Build a browser-based cloth material editor in four dependency-ordered phases. P
 
 Milestone v1.1 (Phases 5-8) adds fabric realism: turbulent wind physics, fabric-type presets with distinct physics and shading per type, and a v2 URL codec that encodes the new parameters backwards-compatibly.
 
+Milestone v1.2 (Phases 9-12) makes wind feel alive: GLSL uniform migration to support multi-source wind arrays, CPU drift animation and user controls, named wind presets (Calm Breeze, Crosswind, Storm), and a URL codec v3 that encodes all new wind parameters backwards-compatibly.
+
 ## Phases
 
 **Phase Numbering:**
@@ -22,6 +24,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 6: Fabric Preset State and Physics** - Silk/Denim/Canvas/Velvet preset buttons that apply distinct physics profiles
 - [ ] **Phase 7: Per-Fabric Shader Realism** - Visually distinct shader per fabric type: silk sheen, denim weave, velvet nap, canvas matte
 - [ ] **Phase 8: URL Codec v2** - Backwards-compatible URL encoding of fabric type and new v1.1 parameters
+- [ ] **Phase 9: GLSL Multi-Source Wind Array** - Replace single wind direction uniform with uWindDirs[4] array and displacement loop in vertex shader
+- [ ] **Phase 10: CPU Wind Drift and Source Controls** - Direction drift animation, spread computation, source count wiring, and control panel sliders
+- [ ] **Phase 11: Named Wind Presets** - Calm Breeze / Crosswind / Storm config objects with preset buttons and visual calibration
+- [ ] **Phase 12: URL Codec v3** - Backwards-compatible URL encoding of all v1.2 multi-directional wind parameters
 
 ## Phase Details
 
@@ -132,10 +138,53 @@ Plans:
   3. The v2 URL is still compact enough to share in a chat message without truncation
 **Plans**: TBD
 
+### Phase 9: GLSL Multi-Source Wind Array
+**Goal**: The vertex shader supports up to four simultaneous wind sources — the existing single-direction uniform is replaced with an array so multi-source displacement is physically possible
+**Depends on**: Phase 8
+**Requirements**: MDIR-01, MDIR-02
+**Success Criteria** (what must be TRUE):
+  1. User sees cloth with two or more active wind sources producing wrinkles in more than one orientation simultaneously — interference patterns are visually present
+  2. Cloth direction changes are visible as a traveling ripple across the surface — not an instantaneous snap
+  3. With source count set to 1, behavior is identical to the previous single-source turbulence — no regression
+  4. With source count set to 4, cloth surface shows competing pull directions and does not collapse to a uniform wave
+**Plans**: TBD
+
+### Phase 10: CPU Wind Drift and Source Controls
+**Goal**: Wind directions drift organically over time driven by CPU animation, and users can control spread angle, drift speed, and number of active sources through sliders
+**Depends on**: Phase 9
+**Requirements**: MDIR-03, MDIR-04, MDIR-05
+**Success Criteria** (what must be TRUE):
+  1. With no user interaction, wind direction visibly shifts over time — cloth adjusts gradually with no abrupt jumps
+  2. User can drag the direction spread slider from tight to wide and see cloth wrinkle orientations fan out from nearly parallel to strongly competing
+  3. User can drag the direction shift speed slider from slow to fast and see how quickly the wind direction evolves change accordingly
+  4. User can change the source count control from 1 to 4 and observe more simultaneous wrinkle orientations with each increment
+**Plans**: TBD
+
+### Phase 11: Named Wind Presets
+**Goal**: Three named presets (Calm Breeze, Crosswind, Storm) let users instantly access expressive wind states from gentle to dramatic without manual slider tuning
+**Depends on**: Phase 10
+**Requirements**: WPRE-01, WPRE-02, WPRE-03
+**Success Criteria** (what must be TRUE):
+  1. User sees three wind preset buttons (Calm Breeze, Crosswind, Storm) and clicking any immediately updates all wind parameters at once
+  2. Activating Storm produces visibly dramatic motion — cloth is pulled in competing directions simultaneously with high energy
+  3. Activating Calm Breeze produces gentle, mostly-predictable motion with only subtle directional variation — clearly calmer than Crosswind
+  4. Activating Crosswind produces motion that reads as a steady directional force from one side — distinct from both Storm and Calm Breeze
+**Plans**: TBD
+
+### Phase 12: URL Codec v3
+**Goal**: Shared URLs encode all v1.2 wind parameters, and all existing v1.0 and v1.1 shared URLs continue to load correctly
+**Depends on**: Phase 11
+**Requirements**: WPRE-04
+**Success Criteria** (what must be TRUE):
+  1. User activates Storm preset and shares the URL — the recipient opens it and sees Storm with all wind parameters restored correctly
+  2. A v1.0 or v1.1 shared URL opens in the updated tool and loads correctly with sensible defaults for new v1.2 fields
+  3. The v3 URL is still compact enough to share in a chat message without truncation
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -147,3 +196,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 6. Fabric Preset State and Physics | 0/TBD | Not started | - |
 | 7. Per-Fabric Shader Realism | 0/TBD | Not started | - |
 | 8. URL Codec v2 | 0/TBD | Not started | - |
+| 9. GLSL Multi-Source Wind Array | 0/TBD | Not started | - |
+| 10. CPU Wind Drift and Source Controls | 0/TBD | Not started | - |
+| 11. Named Wind Presets | 0/TBD | Not started | - |
+| 12. URL Codec v3 | 0/TBD | Not started | - |

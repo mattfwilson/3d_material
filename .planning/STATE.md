@@ -6,7 +6,7 @@ status: unknown
 stopped_at: Completed 05-01-PLAN.md — GPU ClothMesh displacement with fBM turbulence
 last_updated: "2026-03-22T22:31:55.298Z"
 progress:
-  total_phases: 8
+  total_phases: 12
   completed_phases: 4
   total_plans: 13
   completed_plans: 12
@@ -112,6 +112,14 @@ Recent decisions affecting current work:
 - [v1.1 arch]: Evaluate simplex noise at a coarser spatial grid and interpolate to fill mesh vertices — one noise call per grid cell, not one per vertex (CPU budget)
 - [v1.1 risk]: Profile noise evaluation on mid-range hardware before adding octaves — target < 2ms physics loop
 
+### Critical Decisions for v1.2 (from research)
+
+- [v1.2 arch]: Replace uWindDir vec2 with uWindDirs[4] array uniform — Phase 9 is a breaking GLSL change that must land atomically (shader + CPU uniform upload together)
+- [v1.2 arch]: Displacement loop sums contributions from all active sources weighted by 1/sourceCount — prevents amplitude explosion as source count increases
+- [v1.2 arch]: Direction drift runs on CPU in useFrame; each source accumulates an angle offset via Perlin/simplex drift; only the resulting vec2 array is uploaded to GPU each frame
+- [v1.2 arch]: URL codec v3 appends new wind fields at positions after v2 payload — never reorder existing fields; implement three-way version decode (v1/v2/v3 fallback)
+- [v1.2 risk]: GLSL array uniform upload must be validated across WebGL1 fallback targets — three.js handles most cases but array stride behavior differs between drivers
+
 ### Pending Todos
 
 None.
@@ -121,6 +129,7 @@ None.
 - [Phase 5]: Profile simplex noise cost on a mid-range Windows laptop before finalizing octave count. If physics loop exceeds 2ms, apply spatial grid + interpolation mitigation.
 - [Phase 7]: Validate velvet sheen via built-in MeshPhysicalMaterial sheen properties before installing three-custom-shader-material. CSM is a conditional upgrade only.
 - [Phase 7]: Verify MeshPhysicalMaterial.anisotropy is wired in existing ClothMesh.tsx before relying on it for silk — property added in Three.js r154, project uses ^0.183.
+- [Phase 9]: Validate GLSL array uniform (uWindDirs[4]) upload behavior across target WebGL implementations before finalizing Phase 9 plan — array stride edge cases differ by driver.
 
 ## Session Continuity
 
