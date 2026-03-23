@@ -38,10 +38,10 @@ beforeEach(() => {
 })
 
 describe('ControlPanel rendering', () => {
-  it('renders 18 slider inputs', () => {
+  it('renders 19 slider inputs', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
     const sliders = screen.getAllByRole('slider')
-    expect(sliders).toHaveLength(18)
+    expect(sliders).toHaveLength(19)
   })
 
   it('renders 3 preset buttons with text "Flag", "Banner", "Draped"', () => {
@@ -237,8 +237,8 @@ describe('Phase 5 Wind section', () => {
     const onChange = vi.fn()
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} onTurbulenceIntensityChange={onChange} />)
     const sliders = screen.getAllByRole('slider')
-    // Turbulence is the 17th slider (0-indexed: 16)
-    fireEvent.change(sliders[16], { target: { value: '0.75' } })
+    // Turbulence is the 18th slider (0-indexed: 17) — Geometry section has 4 sliders (Width, Height, Crease Depth, Resolution)
+    fireEvent.change(sliders[17], { target: { value: '0.75' } })
     expect(onChange).toHaveBeenCalledWith(0.75)
   })
 })

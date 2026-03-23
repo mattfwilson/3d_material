@@ -6,6 +6,7 @@ import { ClothMesh, FBM_GLSL, CLOTH_DISPLACEMENT_GLSL } from './ClothMesh'
 const DEFAULT_PROPS = {
   width: 3,
   height: 2,
+  meshResolution: 30,
   frequency: 2,
   amplitude: 0.15,
   flutterSpeed: 1,
@@ -53,22 +54,15 @@ describe('ClothMesh GPU shader displacement', () => {
     expect(mockShader.vertexShader).toContain('uSeed')
   })
 
-  it('onBeforeCompile injects derivative normals into fragment shader', async () => {
+  it('material uses flatShading for derivative normals (dFdx/dFdy via Three.js FLAT_SHADED path)', async () => {
     const renderer = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} />
     )
     const mesh = renderer.scene.findByType('Mesh')
     const mat: THREE.MeshPhysicalMaterial = mesh.instance.material
-
-    const mockShader = {
-      uniforms: {} as Record<string, { value: unknown }>,
-      vertexShader: THREE.ShaderLib.physical.vertexShader,
-      fragmentShader: THREE.ShaderLib.physical.fragmentShader,
-    }
-    mat.onBeforeCompile(mockShader as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer)
-
-    expect(mockShader.fragmentShader).toContain('dFdx(')
-    expect(mockShader.fragmentShader).toContain('dFdy(')
+    // flatShading=true activates Three.js built-in FLAT_SHADED path which emits dFdx/dFdy
+    // normals without requiring custom fragment shader injection
+    expect(mat.flatShading).toBe(true)
   })
 
   it('onBeforeCompile sets correct initial uniform values', async () => {

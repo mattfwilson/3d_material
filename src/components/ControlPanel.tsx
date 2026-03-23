@@ -29,6 +29,7 @@ interface ControlPanelProps {
   // Phase 5 — Wind
   turbulenceIntensity: number; onTurbulenceIntensityChange: (v: number) => void
   windSpeed: number; onWindSpeedChange: (v: number) => void
+  meshResolution: number; onMeshResolutionChange: (v: number) => void
   onResetAll: () => void
 }
 
@@ -146,6 +147,8 @@ export function ControlPanel(props: ControlPanelProps) {
             format={v => v.toFixed(1)} unit="u" onChange={props.onHeightChange} />
           <Slider label="Crease Depth" value={props.creaseDepth} min={-0.5} max={0.5} step={0.01}
             format={v => v.toFixed(2)} onChange={props.onCreaseDepthChange} />
+          <Slider label="Resolution" value={props.meshResolution} min={10} max={400} step={5}
+            format={v => `${v}×${v}`} onChange={props.onMeshResolutionChange} />
         </div>
       </section>
       <section>

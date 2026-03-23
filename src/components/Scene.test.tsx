@@ -29,6 +29,10 @@ const DEFAULT_SCENE_PROPS = {
   weaveAngle: 0,
   hdriPreset: 'studio' as const,
   envIntensity: 1.0,
+  // Phase 5
+  turbulenceIntensity: 0.3,
+  windSpeed: 1.0,
+  meshResolution: 30,
 }
 
 describe('Scene', () => {
