@@ -74,6 +74,7 @@ completed: 2026-03-23
 ## Task Commits
 
 1. **Task 1: Add Wind section to ControlPanel with chaos zone indicator** - `59e0496` (feat)
+1b. **Task 1b: Add tooltip props to all slider/button-group labels** - `bbdc62c` (feat)
 2. **Task 2: Visual verification — human approved** - no code commit (checkpoint gate satisfied)
 
 ## Files Created/Modified
@@ -131,6 +132,13 @@ None — all Wind controls are fully wired to GPU shader uniforms via App state 
 - Phase 5 fully complete: GPU turbulence shader (Plan 01) + interactive Wind controls (Plan 02) both verified
 - Phase 6 (fabric types) can reference ControlPanel Wind section pattern for new section layout
 - turbulenceIntensity and windSpeed are live state in App.tsx — Phase 8 URL codec v2 should append them at positions 19+ per the v1.1 arch decision
+
+## Self-Check: PASSED
+
+- FOUND: .planning/phases/05-turbulent-wind-physics/05-02-SUMMARY.md
+- FOUND: commit 59e0496 (Task 1 — Wind section)
+- FOUND: commit bbdc62c (Task 1b — tooltips)
+- 77 tests passing, TypeScript clean, production build succeeds
 
 ---
 *Phase: 05-turbulent-wind-physics*
