@@ -33,6 +33,7 @@ const DEFAULT_SCENE_PROPS = {
   turbulenceIntensity: 0.3,
   windSpeed: 1.0,
   meshResolution: 30,
+  thickness: 0,
 }
 
 describe('Scene', () => {
@@ -50,7 +51,7 @@ describe('Scene', () => {
 
   it('PlaneGeometry has args [3, 2, 30, 30]', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene {...DEFAULT_SCENE_PROPS} />)
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     const geo = mesh.instance.geometry
     expect(geo.parameters.width).toBe(3)
     expect(geo.parameters.height).toBe(2)
@@ -60,20 +61,20 @@ describe('Scene', () => {
 
   it('MeshPhysicalMaterial has default Phase 3 material properties', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene {...DEFAULT_SCENE_PROPS} />)
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     const mat = mesh.instance.material
     expect(mat.type).toBe('MeshPhysicalMaterial')
     expect(mat.roughness).toBe(0.6)
     expect(mat.metalness).toBe(0)
     expect(mat.sheen).toBe(0.0)
-    expect(mat.side).toBe(2)  // THREE.DoubleSide
+    expect(mat.side).toBe(2)  // THREE.DoubleSide (BoxGeometry cloth uses one DoubleSide material)
   })
 
-  it('MeshPhysicalMaterial has side equal to THREE.DoubleSide (value 2)', async () => {
+  it('cloth mesh renders as a single mesh with DoubleSide material', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene {...DEFAULT_SCENE_PROPS} />)
-    const mesh = renderer.scene.findByType('Mesh')
-    const mat = mesh.instance.material
-    expect(mat.side).toBe(2)
+    const meshes = renderer.scene.findAllByType('Mesh')
+    expect(meshes.length).toBe(1)
+    expect(meshes[0].instance.material.side).toBe(2)  // THREE.DoubleSide
   })
 
   it('OrbitControls is present with minDistance 1 and maxDistance 10', async () => {
@@ -116,7 +117,7 @@ describe('Scene', () => {
     const renderer = await ReactThreeTestRenderer.create(
       <Scene {...DEFAULT_SCENE_PROPS} width={1} height={3} />
     )
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     const geo = mesh.instance.geometry
     expect(geo.parameters.width).toBe(1)
     expect(geo.parameters.height).toBe(3)

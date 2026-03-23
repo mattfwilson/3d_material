@@ -25,10 +25,12 @@ interface SceneProps {
   weaveAngle: number
   hdriPreset: HdriPreset
   envIntensity: number
+  hdriEnabled: boolean
   // Phase 5
   turbulenceIntensity: number
   windSpeed: number
   meshResolution: number
+  thickness: number
 }
 
 export function Scene({
@@ -49,9 +51,11 @@ export function Scene({
   weaveAngle,
   hdriPreset,
   envIntensity,
+  hdriEnabled,
   turbulenceIntensity,
   windSpeed,
   meshResolution,
+  thickness,
 }: SceneProps) {
   const geometryRef = useRef<BufferGeometry>(null!)
   const colorString = `hsl(${hue}, ${saturation}%, ${lightness}%)`
@@ -72,11 +76,13 @@ export function Scene({
       />
       <ambientLight intensity={0.4} />
       <directionalLight position={[5, 10, 5]} intensity={1.0} />
-      <Environment
-        preset={hdriPreset}
-        background={false}
-        environmentIntensity={envIntensity}
-      />
+      {hdriEnabled && (
+        <Environment
+          preset={hdriPreset}
+          background={false}
+          environmentIntensity={envIntensity}
+        />
+      )}
       <ClothMesh
         geometryRef={geometryRef}
         width={width}
@@ -94,6 +100,7 @@ export function Scene({
         turbulenceIntensity={turbulenceIntensity}
         windSpeed={windSpeed}
         meshResolution={meshResolution}
+        thickness={thickness}
       />
     </>
   )

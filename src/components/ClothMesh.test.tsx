@@ -21,6 +21,7 @@ const DEFAULT_PROPS = {
   // Phase 5 turbulence props
   turbulenceIntensity: 0.3,
   windSpeed: 1.0,
+  thickness: 0,
 }
 
 // Harness: provides geometryRef and renders ClothMesh with props
@@ -34,7 +35,7 @@ describe('ClothMesh GPU shader displacement', () => {
     const renderer = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} />
     )
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     const mat: THREE.MeshPhysicalMaterial = mesh.instance.material
 
     expect(typeof mat.onBeforeCompile).toBe('function')
@@ -58,7 +59,7 @@ describe('ClothMesh GPU shader displacement', () => {
     const renderer = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} />
     )
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     const mat: THREE.MeshPhysicalMaterial = mesh.instance.material
     expect(mat.flatShading).toBe(false)
 
@@ -72,7 +73,7 @@ describe('ClothMesh GPU shader displacement', () => {
     // DERIVATIVE_NORMAL_GLSL replaces #include <normal_fragment_begin>
     expect(mockShader.fragmentShader).toContain('dFdx( vViewPosition )')
     expect(mockShader.fragmentShader).toContain('dFdy( vViewPosition )')
-    expect(mockShader.fragmentShader).toContain('geometryNormal = normal')
+    expect(mockShader.fragmentShader).toContain('nonPerturbedNormal = normal')
     expect(DERIVATIVE_NORMAL_GLSL).toContain('dFdx')
   })
 
@@ -80,7 +81,7 @@ describe('ClothMesh GPU shader displacement', () => {
     const renderer = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} turbulenceIntensity={0.3} windSpeed={1.0} />
     )
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     const mat: THREE.MeshPhysicalMaterial = mesh.instance.material
 
     const mockShader = {
@@ -116,7 +117,7 @@ describe('ClothMesh GPU shader displacement', () => {
     const renderer = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} width={1} height={3} />
     )
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     const geo = mesh.instance.geometry
     expect(geo.parameters.width).toBe(1)
     expect(geo.parameters.height).toBe(3)
@@ -128,7 +129,7 @@ describe('ClothMesh GPU shader displacement', () => {
     const renderer = await ReactThreeTestRenderer.create(
       <ClothMeshHarness {...DEFAULT_PROPS} />
     )
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     const mat = mesh.instance.material
     expect(mat.type).toBe('MeshPhysicalMaterial')
   })
@@ -139,7 +140,7 @@ describe('ClothMesh GPU shader displacement', () => {
     )
     // Advance 5 frames — verifies useFrame callback doesn't throw
     await renderer.advanceFrames(5, 0.016)
-    const mesh = renderer.scene.findByType('Mesh')
+    const mesh = renderer.scene.findAllByType('Mesh')[0]
     // Mesh should still be a valid scene child after frame advance
     expect(mesh).toBeDefined()
     expect(mesh.instance.geometry).toBeDefined()
