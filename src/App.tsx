@@ -38,6 +38,7 @@ export const DEFAULTS = {
   // Phase 5
   turbulenceIntensity: 0.3,
   windSpeed: 1.0,
+  meshResolution: 60,
 }
 
 const WEAVE_PRESETS: Record<WeavePreset, { scale: number; depth: number; angle: number }> = {
@@ -70,6 +71,7 @@ export default function App() {
   // Phase 5 state
   const [turbulenceIntensity, setTurbulenceIntensity] = useState(DEFAULTS.turbulenceIntensity)
   const [windSpeed, setWindSpeed] = useState(DEFAULTS.windSpeed)
+  const [meshResolution, setMeshResolution] = useState(DEFAULTS.meshResolution)
 
   // Debounce ref for URL write effect
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -170,6 +172,7 @@ export default function App() {
     setEnvIntensity(DEFAULTS.envIntensity)
     setTurbulenceIntensity(DEFAULTS.turbulenceIntensity)
     setWindSpeed(DEFAULTS.windSpeed)
+    setMeshResolution(DEFAULTS.meshResolution)
   }
 
   return (
@@ -197,6 +200,7 @@ export default function App() {
             envIntensity={envIntensity}
             turbulenceIntensity={turbulenceIntensity}
             windSpeed={windSpeed}
+            meshResolution={meshResolution}
           />
         </Suspense>
       </Canvas>
@@ -222,6 +226,7 @@ export default function App() {
         envIntensity={envIntensity} onEnvIntensityChange={setEnvIntensity}
         turbulenceIntensity={turbulenceIntensity} onTurbulenceIntensityChange={setTurbulenceIntensity}
         windSpeed={windSpeed} onWindSpeedChange={setWindSpeed}
+        meshResolution={meshResolution} onMeshResolutionChange={setMeshResolution}
         onResetAll={handleReset}
       />
     </div>

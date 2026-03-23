@@ -28,6 +28,7 @@ interface SceneProps {
   // Phase 5
   turbulenceIntensity: number
   windSpeed: number
+  meshResolution: number
 }
 
 export function Scene({
@@ -50,6 +51,7 @@ export function Scene({
   envIntensity,
   turbulenceIntensity,
   windSpeed,
+  meshResolution,
 }: SceneProps) {
   const geometryRef = useRef<BufferGeometry>(null!)
   const colorString = `hsl(${hue}, ${saturation}%, ${lightness}%)`
@@ -91,6 +93,7 @@ export function Scene({
         weaveDepth={weaveDepth}
         turbulenceIntensity={turbulenceIntensity}
         windSpeed={windSpeed}
+        meshResolution={meshResolution}
       />
     </>
   )

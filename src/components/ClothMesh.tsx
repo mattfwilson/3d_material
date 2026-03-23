@@ -6,6 +6,7 @@ interface ClothMeshProps {
   geometryRef: React.RefObject<THREE.BufferGeometry>
   width: number
   height: number
+  meshResolution: number
   frequency: number
   amplitude: number
   flutterSpeed: number
@@ -106,44 +107,36 @@ uniform float uSeed;
 `
 
 // Displacement code that replaces #include <project_vertex>
+// NOTE: modify `transformed` BEFORE calling #include <project_vertex>, which sets gl_Position
 export const CLOTH_DISPLACEMENT_GLSL = /* glsl */`
+// Sine wave
+float t = uTime * uFlutterSpeed;
+float windProj = position.x * uWindDir.x + position.y * uWindDir.y;
+float sineDisp = sin(windProj * uFrequency + t) * uAmplitude;
+
+// Crease: cosine falloff from center
+float distFromCenter = abs(position.x) / uHalfWidth;
+float creaseProfile = cos(distFromCenter * 3.14159265 * 0.5);
+float creaseDisp = creaseProfile * uCreaseDepth;
+
+// Turbulence: 4-octave fBM on (x, y, time*windSpeed + seed)
+vec3 noiseCoord = vec3(
+  position.x * 0.8,
+  position.y * 0.8,
+  uTime * uWindSpeed + uSeed
+);
+float noiseDisp = fbm(noiseCoord) * uTurbulenceIntensity * 0.3;
+
+// Additive displacement: Z = sine + crease + noise
+transformed.z = sineDisp + creaseDisp + noiseDisp;
+
 #include <project_vertex>
-
-float EPSILON = uHalfWidth / 30.0 * 0.1;
-
-if (position.x <= -uHalfWidth + EPSILON) {
-  // Left-edge pinning: zero Z displacement regardless of noise or sine
-  transformed.z = 0.0;
-} else {
-  // Sine wave (same formula as CPU Phase 4, now in GLSL)
-  float t = uTime * uFlutterSpeed;
-  float sample = position.x * uWindDir.x + position.y * uWindDir.y;
-  float sineDisp = sin(sample * uFrequency + t) * uAmplitude;
-
-  // Crease: cosine falloff from center
-  float distFromCenter = abs(position.x) / uHalfWidth;
-  float creaseProfile = cos(distFromCenter * 3.14159265 * 0.5);
-  float creaseDisp = creaseProfile * uCreaseDepth;
-
-  // Turbulence: 4-octave fBM on (x, y, time*windSpeed + seed)
-  vec3 noiseCoord = vec3(
-    position.x * 0.8,
-    position.y * 0.8,
-    uTime * uWindSpeed + uSeed
-  );
-  float noiseDisp = fbm(noiseCoord) * uTurbulenceIntensity * 0.3;
-
-  // Additive displacement: Z = sine + crease + noise (D-14)
-  transformed.z = sineDisp + creaseDisp + noiseDisp;
-}
 `
 
-// Fragment shader derivative normals replacing #include <normal_fragment_begin>
-export const DERIVATIVE_NORMAL_GLSL = /* glsl */`
-vec3 fdx = dFdx(vViewPosition);
-vec3 fdy = dFdy(vViewPosition);
-vec3 normal = normalize(cross(fdx, fdy));
-`
+// NOTE: derivative normals are handled by setting flatShading = true on the material,
+// which makes Three.js compile its own FLAT_SHADED path (dFdx/dFdy) with all required
+// downstream variables (tbn, nonPerturbedNormal, faceDirection) correctly generated.
+// Do NOT inject a custom #include <normal_fragment_begin> replacement.
 
 // ---------------------------------------------------------------------------
 // ClothMesh component
@@ -153,6 +146,7 @@ export function ClothMesh({
   geometryRef,
   width,
   height,
+  meshResolution,
   frequency,
   amplitude,
   flutterSpeed,
@@ -200,6 +194,7 @@ export function ClothMesh({
       normalMap: normalMap ?? undefined,
       normalScale: new THREE.Vector2(weaveDepth, weaveDepth),
       side: THREE.DoubleSide,
+      flatShading: true,  // enables Three.js FLAT_SHADED path → dFdx/dFdy normals for displaced surface
     })
 
     mat.onBeforeCompile = (shader) => {
@@ -223,12 +218,6 @@ export function ClothMesh({
       // Inject vertex shader: noise + fbm + uniforms prepended, displacement replaces project_vertex
       shader.vertexShader = SIMPLEX_NOISE_GLSL + FBM_GLSL + CLOTH_UNIFORMS_GLSL +
         shader.vertexShader.replace('#include <project_vertex>', CLOTH_DISPLACEMENT_GLSL)
-
-      // Inject fragment shader: derivative normals replace normal_fragment_begin
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_begin>',
-        DERIVATIVE_NORMAL_GLSL
-      )
     }
 
     return mat
@@ -274,7 +263,7 @@ export function ClothMesh({
 
   return (
     <mesh rotation-x={-Math.PI / 12}>
-      <planeGeometry ref={geometryRef} args={[width, height, 30, 30]} />
+      <planeGeometry key={meshResolution} ref={geometryRef} args={[width, height, meshResolution, meshResolution]} />
       <primitive object={material} attach="material" />
     </mesh>
   )

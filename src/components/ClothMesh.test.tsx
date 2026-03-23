@@ -92,9 +92,9 @@ describe('ClothMesh GPU shader displacement', () => {
     expect(FBM_GLSL).toContain('amplitude *= 0.5')
   })
 
-  it('vertex shader enforces left-edge pinning', () => {
-    expect(CLOTH_DISPLACEMENT_GLSL).toContain('position.x <= -uHalfWidth')
-    expect(CLOTH_DISPLACEMENT_GLSL).toContain('transformed.z = 0.0')
+  it('vertex shader applies displacement to all vertices (no pinning)', () => {
+    expect(CLOTH_DISPLACEMENT_GLSL).not.toContain('position.x <= -uHalfWidth')
+    expect(CLOTH_DISPLACEMENT_GLSL).toContain('sineDisp + creaseDisp + noiseDisp')
   })
 
   it('vertex shader uses additive displacement: sine + crease + noise', () => {
