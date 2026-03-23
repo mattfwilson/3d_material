@@ -114,7 +114,9 @@ Plans:
   2. Switching to Silk produces noticeably lighter, faster-responding cloth motion compared to Canvas or Denim
   3. Switching to Denim or Canvas produces visibly stiffer cloth that resists the wind more than Silk
   4. Switching to Velvet produces heavier cloth with dampened, slower-settling motion
-**Plans**: TBD
+**Plans**: 1 plan
+Plans:
+- [ ] 06-01-PLAN.md — Refactor physics prop grouping, consolidate weavePreset to fabricType, add FABRIC_PRESETS config map, wire Fabric ButtonGroup
 
 ### Phase 7: Per-Fabric Shader Realism
 **Goal**: Each fabric type renders with a visually distinct shader that communicates the physical character of that fabric to a first-time user
@@ -193,7 +195,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 3. Material and Lighting Controls | 2/3 | In Progress|  |
 | 4. URL Persistence | 3/3 | Complete   | 2026-03-22 |
 | 5. Turbulent Wind Physics | 2/2 | Complete   | 2026-03-23 |
-| 6. Fabric Preset State and Physics | 0/TBD | Not started | - |
+| 6. Fabric Preset State and Physics | 0/1 | Not started | - |
 | 7. Per-Fabric Shader Realism | 0/TBD | Not started | - |
 | 8. URL Codec v2 | 0/TBD | Not started | - |
 | 9. GLSL Multi-Source Wind Array | 0/TBD | Not started | - |
