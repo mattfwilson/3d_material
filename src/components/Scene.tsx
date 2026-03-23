@@ -1,17 +1,15 @@
 import { useRef, useEffect } from 'react'
 import { OrbitControls, Environment } from '@react-three/drei'
 import type { BufferGeometry } from 'three'
-import { ClothMesh } from './ClothMesh'
+import { ClothMesh, type PhysicsProps } from './ClothMesh'
 import { useWeaveTexture } from '../hooks/useWeaveTexture'
 
 type HdriPreset = 'studio' | 'sunset' | 'city' | 'night'
 
 interface SceneProps {
+  physics: PhysicsProps   // replaces frequency, amplitude, flutterSpeed, turbulenceIntensity, windSpeed
   width: number
   height: number
-  frequency: number
-  amplitude: number
-  flutterSpeed: number
   windDirection: number
   creaseDepth: number
   // Phase 3
@@ -26,19 +24,14 @@ interface SceneProps {
   hdriPreset: HdriPreset
   envIntensity: number
   hdriEnabled: boolean
-  // Phase 5
-  turbulenceIntensity: number
-  windSpeed: number
   meshResolution: number
   thickness: number
 }
 
 export function Scene({
+  physics,
   width,
   height,
-  frequency,
-  amplitude,
-  flutterSpeed,
   windDirection,
   creaseDepth,
   hue,
@@ -51,11 +44,7 @@ export function Scene({
   weaveAngle,
   hdriPreset,
   envIntensity,
-  hdriEnabled,
-  turbulenceIntensity,
-  windSpeed,
   meshResolution,
-  thickness,
 }: SceneProps) {
   const geometryRef = useRef<BufferGeometry>(null!)
   const colorString = `hsl(${hue}, ${saturation}%, ${lightness}%)`
@@ -76,20 +65,16 @@ export function Scene({
       />
       <ambientLight intensity={0.4} />
       <directionalLight position={[5, 10, 5]} intensity={1.0} />
-      {hdriEnabled && (
-        <Environment
-          preset={hdriPreset}
-          background={false}
-          environmentIntensity={envIntensity}
-        />
-      )}
+      <Environment
+        preset={hdriPreset}
+        background={false}
+        environmentIntensity={envIntensity}
+      />
       <ClothMesh
         geometryRef={geometryRef}
         width={width}
         height={height}
-        frequency={frequency}
-        amplitude={amplitude}
-        flutterSpeed={flutterSpeed}
+        physics={physics}
         windDirection={windDirection}
         creaseDepth={creaseDepth}
         color={colorString}
@@ -97,10 +82,7 @@ export function Scene({
         sheen={sheen}
         normalMap={normalMap}
         weaveDepth={weaveDepth}
-        turbulenceIntensity={turbulenceIntensity}
-        windSpeed={windSpeed}
         meshResolution={meshResolution}
-        thickness={thickness}
       />
     </>
   )

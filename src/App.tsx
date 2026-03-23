@@ -24,9 +24,9 @@ export const DEFAULTS = {
   height: 2.0,
   creaseDepth: 0.0,
   preset: 'flag' as Preset,
-  hue: 0,
-  saturation: 0,
-  lightness: 75,
+  hue: 7,
+  saturation: 100,
+  lightness: 40,
   roughness: 0.6,
   sheen: 0.0,
   fabricType: 'canvas' as FabricType,
@@ -36,10 +36,12 @@ export const DEFAULTS = {
   weaveAngle: 0,
   hdriPreset: 'studio' as HdriPreset,
   envIntensity: 1.0,
+  hdriEnabled: true,
   // Phase 5
   turbulenceIntensity: 0.005,
   windSpeed: 0.10,
-  meshResolution: 60,
+  meshResolution: 400,
+  thickness: 0.005,
 }
 
 export const FABRIC_PRESETS: Record<FabricType, {
@@ -74,10 +76,12 @@ export default function App() {
   const [weaveAngle, setWeaveAngle] = useState(DEFAULTS.weaveAngle)
   const [hdriPreset, setHdriPreset] = useState<HdriPreset>(DEFAULTS.hdriPreset)
   const [envIntensity, setEnvIntensity] = useState(DEFAULTS.envIntensity)
+  const [hdriEnabled, setHdriEnabled] = useState(DEFAULTS.hdriEnabled)
   // Phase 5 state
   const [turbulenceIntensity, setTurbulenceIntensity] = useState(DEFAULTS.turbulenceIntensity)
   const [windSpeed, setWindSpeed] = useState(DEFAULTS.windSpeed)
   const [meshResolution, setMeshResolution] = useState(DEFAULTS.meshResolution)
+  const [thickness, setThickness] = useState(DEFAULTS.thickness)
 
   // Debounce ref for URL write effect
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -182,9 +186,11 @@ export default function App() {
     setWeaveAngle(DEFAULTS.weaveAngle)
     setHdriPreset(DEFAULTS.hdriPreset)
     setEnvIntensity(DEFAULTS.envIntensity)
+    setHdriEnabled(DEFAULTS.hdriEnabled)
     setTurbulenceIntensity(DEFAULTS.turbulenceIntensity)
     setWindSpeed(DEFAULTS.windSpeed)
     setMeshResolution(DEFAULTS.meshResolution)
+    setThickness(DEFAULTS.thickness)
   }
 
   return (
@@ -208,9 +214,9 @@ export default function App() {
             weaveAngle={weaveAngle}
             hdriPreset={hdriPreset}
             envIntensity={envIntensity}
-            hdriEnabled={true}
+            hdriEnabled={hdriEnabled}
             meshResolution={meshResolution}
-            thickness={0}
+            thickness={thickness}
           />
         </Suspense>
       </Canvas>
@@ -231,9 +237,11 @@ export default function App() {
         fabricType={fabricType} onFabricTypeChange={handleFabricTypeChange}
         hdriPreset={hdriPreset} onHdriPresetChange={setHdriPreset}
         envIntensity={envIntensity} onEnvIntensityChange={setEnvIntensity}
+        hdriEnabled={hdriEnabled} onHdriEnabledChange={setHdriEnabled}
         turbulenceIntensity={turbulenceIntensity} onTurbulenceIntensityChange={setTurbulenceIntensity}
         windSpeed={windSpeed} onWindSpeedChange={setWindSpeed}
         meshResolution={meshResolution} onMeshResolutionChange={setMeshResolution}
+        thickness={thickness} onThicknessChange={setThickness}
         onResetAll={handleReset}
       />
     </div>

@@ -13,6 +13,7 @@ interface ControlPanelProps {
   width: number; onWidthChange: (v: number) => void
   height: number; onHeightChange: (v: number) => void
   creaseDepth: number; onCreaseDepthChange: (v: number) => void
+  thickness: number; onThicknessChange: (v: number) => void
   preset: Preset; onPresetChange: (p: Preset) => void
   // Phase 3
   hue: number; onHueChange: (v: number) => void
@@ -23,6 +24,7 @@ interface ControlPanelProps {
   fabricType: FabricType; onFabricTypeChange: (t: FabricType) => void
   hdriPreset: HdriPreset; onHdriPresetChange: (p: HdriPreset) => void
   envIntensity: number; onEnvIntensityChange: (v: number) => void
+  hdriEnabled: boolean; onHdriEnabledChange: (v: boolean) => void
   // Phase 5 — Wind
   turbulenceIntensity: number; onTurbulenceIntensityChange: (v: number) => void
   windSpeed: number; onWindSpeedChange: (v: number) => void
@@ -155,6 +157,9 @@ export function ControlPanel(props: ControlPanelProps) {
           <Slider label="Crease Depth" value={props.creaseDepth} min={-0.5} max={0.5} step={0.01}
             format={v => v.toFixed(2)} onChange={props.onCreaseDepthChange}
             tooltip="Adds a central fold — positive bows the cloth forward, negative bows it back" />
+          <Slider label="Thickness" value={props.thickness} min={0} max={0.3} step={0.005}
+            format={v => v.toFixed(3)} onChange={props.onThicknessChange}
+            tooltip="Cloth shell depth — separates front and back faces to give the cloth visible volume" />
           <Slider label="Resolution" value={props.meshResolution} min={10} max={400} step={5}
             format={v => `${v}×${v}`} onChange={props.onMeshResolutionChange}
             tooltip="Mesh density — higher values reveal finer surface detail and smoother edges (uses more GPU)" />
@@ -195,6 +200,19 @@ export function ControlPanel(props: ControlPanelProps) {
       <section>
         <h2 className="text-base font-semibold text-white mb-4">Lighting</h2>
         <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-neutral-400">HDRI</span>
+            <button
+              onClick={() => props.onHdriEnabledChange(!props.hdriEnabled)}
+              className={
+                props.hdriEnabled
+                  ? 'w-full py-1 text-xs rounded border border-white text-white'
+                  : 'w-full py-1 text-xs rounded border border-neutral-600 text-neutral-400'
+              }
+            >
+              {props.hdriEnabled ? 'On' : 'Off'}
+            </button>
+          </div>
           <ButtonGroup<HdriPreset>
             options={['studio', 'sunset', 'city', 'night'] as const}
             value={props.hdriPreset}

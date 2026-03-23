@@ -2,26 +2,28 @@ import { useFrame } from '@react-three/fiber'
 import { useRef, useMemo, useEffect } from 'react'
 import * as THREE from 'three'
 
+export interface PhysicsProps {
+  frequency: number
+  amplitude: number
+  flutterSpeed: number
+  turbulenceIntensity: number
+  windSpeed: number
+}
+
 interface ClothMeshProps {
   geometryRef: React.RefObject<THREE.BufferGeometry>
   width: number
   height: number
   meshResolution: number
-  frequency: number
-  amplitude: number
-  flutterSpeed: number
+  physics: PhysicsProps   // replaces frequency, amplitude, flutterSpeed, turbulenceIntensity, windSpeed
   windDirection: number  // degrees — converted to radians internally
   creaseDepth: number
-  thickness: number      // cloth shell depth — 0 = infinitely thin, >0 = visible depth
   // Phase 3 material props
   color: string          // CSS hsl() string e.g. "hsl(0, 0%, 75%)"
   roughness: number      // 0.0-1.0
   sheen: number          // 0.0-1.0
   normalMap: THREE.Texture | null  // DataTexture from useWeaveTexture
   weaveDepth: number     // normalScale multiplier
-  // Phase 5 turbulence props
-  turbulenceIntensity: number  // 0 = pure sine, 1 = organic, >1 = chaos
-  windSpeed: number            // tempo of noise evolution
 }
 
 // ---------------------------------------------------------------------------
@@ -109,7 +111,6 @@ uniform float uSeed;
 
 // Displacement code that replaces #include <project_vertex>
 // NOTE: modify `transformed` BEFORE calling #include <project_vertex>, which sets gl_Position
-// += preserves position.z from BoxGeometry so front/back/side faces all stay connected.
 export const CLOTH_DISPLACEMENT_GLSL = /* glsl */`
 // Sine wave
 float t = uTime * uFlutterSpeed;
@@ -129,64 +130,36 @@ vec3 noiseCoord = vec3(
 );
 float noiseDisp = fbm(noiseCoord) * uTurbulenceIntensity * 0.3;
 
-// Additive displacement — += preserves BoxGeometry depth so edges stay closed
-transformed.z += sineDisp + creaseDisp + noiseDisp;
+// Additive displacement: Z = sine + crease + noise
+transformed.z = sineDisp + creaseDisp + noiseDisp;
 
 #include <project_vertex>
 `
 
-// Full replacement for #include <normal_fragment_begin> — mirrors the Three.js r183 chunk exactly
-// but forces derivative normals (dFdx/dFdy on vViewPosition) unconditionally instead of
-// branching on FLAT_SHADED. All downstream declarations (tbn, tbn2, nonPerturbedNormal) preserved.
+// Fragment shader replacement for #include <normal_fragment_begin>
+// Computes per-pixel normals from screen-space derivatives of vViewPosition,
+// matching Three.js's FLAT_SHADED path without requiring flatShading: true on the material.
 export const DERIVATIVE_NORMAL_GLSL = /* glsl */`
 float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
-
 vec3 fdx = dFdx( vViewPosition );
 vec3 fdy = dFdy( vViewPosition );
 vec3 normal = normalize( cross( fdx, fdy ) );
-
 #ifdef DOUBLE_SIDED
   normal *= faceDirection;
 #endif
-
-#if defined( USE_NORMALMAP_TANGENTSPACE ) || defined( USE_CLEARCOAT_NORMALMAP ) || defined( USE_ANISOTROPY )
-  #ifdef USE_TANGENT
-    mat3 tbn = mat3( normalize( vTangent ), normalize( vBitangent ), normal );
-  #else
-    mat3 tbn = getTangentFrame( - vViewPosition, normal,
-    #if defined( USE_NORMALMAP )
-      vNormalMapUv
-    #elif defined( USE_CLEARCOAT_NORMALMAP )
-      vClearcoatNormalMapUv
-    #else
-      vUv
-    #endif
-    );
+#ifdef USE_TANGENT
+  vec3 tangent = normalize( vTangent );
+  vec3 bitangent = normalize( vBitangent );
+  #ifdef DOUBLE_SIDED
+    tangent *= faceDirection;
+    bitangent *= faceDirection;
   #endif
-  #if defined( DOUBLE_SIDED ) && ! defined( FLAT_SHADED )
-    tbn[0] *= faceDirection;
-    tbn[1] *= faceDirection;
+  #if defined( TANGENTSPACE_NORMALMAP ) || defined( USE_CLEARCOAT_NORMALMAP )
+    mat3 vTBN = mat3( tangent, bitangent, normal );
   #endif
 #endif
-
-#ifdef USE_CLEARCOAT_NORMALMAP
-  #ifdef USE_TANGENT
-    mat3 tbn2 = mat3( normalize( vTangent ), normalize( vBitangent ), normal );
-  #else
-    mat3 tbn2 = getTangentFrame( - vViewPosition, normal, vClearcoatNormalMapUv );
-  #endif
-  #if defined( DOUBLE_SIDED ) && ! defined( FLAT_SHADED )
-    tbn2[0] *= faceDirection;
-    tbn2[1] *= faceDirection;
-  #endif
-#endif
-
-vec3 nonPerturbedNormal = normal;
+vec3 geometryNormal = normal;
 `
-
-// ---------------------------------------------------------------------------
-// ClothMesh component
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // ClothMesh component
@@ -197,42 +170,39 @@ export function ClothMesh({
   width,
   height,
   meshResolution,
-  frequency,
-  amplitude,
-  flutterSpeed,
+  physics,
   windDirection,
   creaseDepth,
-  thickness,
   color,
   roughness,
   sheen,
   normalMap,
   weaveDepth,
-  turbulenceIntensity,
-  windSpeed,
 }: ClothMeshProps) {
+  const { frequency, amplitude, flutterSpeed, turbulenceIntensity, windSpeed } = physics
+  // Ref to capture shader.uniforms from onBeforeCompile for per-frame updates
   const shaderUniformsRef = useRef<Record<string, { value: unknown }> | null>(null)
 
   // Prop refs — R3F performance pattern: useFrame reads refs, not reactive props
   const turbulenceIntensityRef = useRef(turbulenceIntensity)
-  const windSpeedRef            = useRef(windSpeed)
-  const frequencyRef            = useRef(frequency)
-  const amplitudeRef            = useRef(amplitude)
-  const flutterSpeedRef         = useRef(flutterSpeed)
-  const windDirectionRef        = useRef(windDirection)
-  const creaseDepthRef          = useRef(creaseDepth)
-  const widthRef                = useRef(width)
+  const windSpeedRef = useRef(windSpeed)
+  const frequencyRef = useRef(frequency)
+  const amplitudeRef = useRef(amplitude)
+  const flutterSpeedRef = useRef(flutterSpeed)
+  const windDirectionRef = useRef(windDirection)
+  const creaseDepthRef = useRef(creaseDepth)
+  const widthRef = useRef(width)
 
   useEffect(() => { turbulenceIntensityRef.current = turbulenceIntensity }, [turbulenceIntensity])
-  useEffect(() => { windSpeedRef.current = windSpeed },                     [windSpeed])
-  useEffect(() => { frequencyRef.current = frequency },                     [frequency])
-  useEffect(() => { amplitudeRef.current = amplitude },                     [amplitude])
-  useEffect(() => { flutterSpeedRef.current = flutterSpeed },               [flutterSpeed])
-  useEffect(() => { windDirectionRef.current = windDirection },             [windDirection])
-  useEffect(() => { creaseDepthRef.current = creaseDepth },                 [creaseDepth])
-  useEffect(() => { widthRef.current = width },                             [width])
+  useEffect(() => { windSpeedRef.current = windSpeed }, [windSpeed])
+  useEffect(() => { frequencyRef.current = frequency }, [frequency])
+  useEffect(() => { amplitudeRef.current = amplitude }, [amplitude])
+  useEffect(() => { flutterSpeedRef.current = flutterSpeed }, [flutterSpeed])
+  useEffect(() => { windDirectionRef.current = windDirection }, [windDirection])
+  useEffect(() => { creaseDepthRef.current = creaseDepth }, [creaseDepth])
+  useEffect(() => { widthRef.current = width }, [width])
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Create material imperatively with useMemo — empty deps to prevent shader recompile stall
   const material = useMemo(() => {
     const mat = new THREE.MeshPhysicalMaterial({
       color,
@@ -244,29 +214,32 @@ export function ClothMesh({
       normalMap: normalMap ?? undefined,
       normalScale: new THREE.Vector2(weaveDepth, weaveDepth),
       side: THREE.DoubleSide,
-      flatShading: false,
+      flatShading: false,  // normals computed explicitly via DERIVATIVE_NORMAL_GLSL in fragment shader
     })
 
     mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime                = { value: 0 }
-      shader.uniforms.uFlutterSpeed        = { value: flutterSpeed }
-      shader.uniforms.uWindSpeed           = { value: windSpeed }
+      shader.uniforms.uTime = { value: 0 }
+      shader.uniforms.uFlutterSpeed = { value: flutterSpeed }
+      shader.uniforms.uWindSpeed = { value: windSpeed }
       shader.uniforms.uTurbulenceIntensity = { value: turbulenceIntensity }
-      shader.uniforms.uFrequency           = { value: frequency }
-      shader.uniforms.uAmplitude           = { value: amplitude }
-      shader.uniforms.uWindDir             = { value: new THREE.Vector2(
+      shader.uniforms.uFrequency = { value: frequency }
+      shader.uniforms.uAmplitude = { value: amplitude }
+      shader.uniforms.uWindDir = { value: new THREE.Vector2(
         Math.cos(windDirection * Math.PI / 180),
         Math.sin(windDirection * Math.PI / 180)
       ) }
       shader.uniforms.uCreaseDepth = { value: creaseDepth }
-      shader.uniforms.uHalfWidth   = { value: width / 2 }
-      shader.uniforms.uSeed        = { value: Math.random() * 100.0 }
+      shader.uniforms.uHalfWidth = { value: width / 2 }
+      shader.uniforms.uSeed = { value: Math.random() * 100.0 }
 
+      // Capture ref so useFrame can update each tick
       shaderUniformsRef.current = shader.uniforms
 
+      // Inject vertex shader: noise + fbm + uniforms prepended, displacement replaces project_vertex
       shader.vertexShader = SIMPLEX_NOISE_GLSL + FBM_GLSL + CLOTH_UNIFORMS_GLSL +
         shader.vertexShader.replace('#include <project_vertex>', CLOTH_DISPLACEMENT_GLSL)
 
+      // Inject fragment shader: derivative normals replace normal_fragment_begin
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_begin>',
         DERIVATIVE_NORMAL_GLSL
@@ -274,43 +247,49 @@ export function ClothMesh({
     }
 
     return mat
-  }, []) // Empty deps — uniforms updated via ref every frame
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // Empty deps — uniforms updated via ref, not remount (Pitfall 1)
 
-  useEffect(() => { material.color.set(color) },                                              [material, color])
-  useEffect(() => { material.roughness = roughness },                                         [material, roughness])
-  useEffect(() => { material.sheen = sheen },                                                 [material, sheen])
+  // Update material properties reactively for non-uniform material props
+  useEffect(() => {
+    material.color.set(color)
+  }, [material, color])
+
+  useEffect(() => {
+    material.roughness = roughness
+  }, [material, roughness])
+
+  useEffect(() => {
+    material.sheen = sheen
+  }, [material, sheen])
+
   useEffect(() => {
     material.normalMap = normalMap ?? null
     material.normalScale.set(weaveDepth, weaveDepth)
     material.needsUpdate = true
   }, [material, normalMap, weaveDepth])
 
+  // Per-frame uniform updates — CPU loop replaced by uniform writes only
   useFrame(({ clock }) => {
     const u = shaderUniformsRef.current
     if (!u) return
-    u.uTime.value                = clock.elapsedTime
-    u.uFlutterSpeed.value        = flutterSpeedRef.current
-    u.uWindSpeed.value           = windSpeedRef.current
-    u.uTurbulenceIntensity.value = turbulenceIntensityRef.current
-    u.uFrequency.value           = frequencyRef.current
-    u.uAmplitude.value           = amplitudeRef.current
-    u.uCreaseDepth.value         = creaseDepthRef.current
-    u.uHalfWidth.value           = widthRef.current / 2
-    const rad = windDirectionRef.current * Math.PI / 180
-    ;(u.uWindDir.value as THREE.Vector2).set(Math.cos(rad), Math.sin(rad))
-  })
 
-  // BoxGeometry: depth = thickness gives closed edges. += in displacement preserves depth so
-  // front/back/side faces all move together — no open seams. Min depth avoids degenerate geometry.
-  const depth = Math.max(thickness, 0.001)
+    u.uTime.value = clock.elapsedTime
+    u.uFlutterSpeed.value = flutterSpeedRef.current
+    u.uWindSpeed.value = windSpeedRef.current
+    u.uTurbulenceIntensity.value = turbulenceIntensityRef.current
+    u.uFrequency.value = frequencyRef.current
+    u.uAmplitude.value = amplitudeRef.current
+    u.uCreaseDepth.value = creaseDepthRef.current
+    u.uHalfWidth.value = widthRef.current / 2
+
+    const windAngleRad = windDirectionRef.current * Math.PI / 180
+    ;(u.uWindDir.value as THREE.Vector2).set(Math.cos(windAngleRad), Math.sin(windAngleRad))
+  })
 
   return (
     <mesh rotation-x={-Math.PI / 12}>
-      <boxGeometry
-        key={`${meshResolution}-${thickness}`}
-        ref={geometryRef}
-        args={[width, height, depth, meshResolution, meshResolution, 1]}
-      />
+      <planeGeometry key={meshResolution} ref={geometryRef} args={[width, height, meshResolution, meshResolution]} />
       <primitive object={material} attach="material" />
     </mesh>
   )

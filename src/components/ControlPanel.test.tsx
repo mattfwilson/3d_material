@@ -27,6 +27,8 @@ const DEFAULT_PANEL_PROPS = {
   // Phase 5 — Wind
   turbulenceIntensity: 0.3, onTurbulenceIntensityChange: vi.fn(),
   windSpeed: 1.0, onWindSpeedChange: vi.fn(),
+  meshResolution: 60, onMeshResolutionChange: vi.fn(),
+  thickness: 0, onThicknessChange: vi.fn(),
   onResetAll: vi.fn(),
 }
 
@@ -35,10 +37,10 @@ beforeEach(() => {
 })
 
 describe('ControlPanel rendering', () => {
-  it('renders 16 slider inputs', () => {
+  it('renders 17 slider inputs', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
     const sliders = screen.getAllByRole('slider')
-    expect(sliders).toHaveLength(16)
+    expect(sliders).toHaveLength(17)
   })
 
   it('renders 3 preset buttons with text "Flag", "Banner", "Draped"', () => {
@@ -241,8 +243,8 @@ describe('Phase 5 Wind section', () => {
     const onChange = vi.fn()
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} onTurbulenceIntensityChange={onChange} />)
     const sliders = screen.getAllByRole('slider')
-    // Turbulence is the 15th slider (0-indexed: 14) — weave sliders removed in Phase 6
-    fireEvent.change(sliders[14], { target: { value: '0.75' } })
+    // Turbulence is the 16th slider (0-indexed: 15) — weave sliders removed in Phase 6, Geometry has Thickness+Resolution
+    fireEvent.change(sliders[15], { target: { value: '0.75' } })
     expect(onChange).toHaveBeenCalledWith(0.75)
   })
 })
