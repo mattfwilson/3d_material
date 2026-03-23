@@ -1,17 +1,17 @@
 # Project Research Summary
 
-**Project:** 3D Material Editor — Cloth/Flag Simulation (v1.1 Fabric Realism Milestone)
-**Domain:** Browser-based 3D cloth physics and material rendering tool
+**Project:** 3D Material Editor — Cloth/Flag Simulation
+**Domain:** Browser-based GPU cloth simulation editor — v1.2 Multi-Directional Wind milestone
 **Researched:** 2026-03-22
-**Confidence:** HIGH (existing codebase read directly; all new libraries verified against official sources)
+**Confidence:** HIGH
 
 ## Executive Summary
 
-This is a v1.1 milestone on top of a fully-validated, working v1.0 codebase (Phases 1-4 complete). The existing stack — React 19, React Three Fiber 9.5, Three.js 0.183, Tailwind 4, Vite 8, CPU wave-displacement model, and base64url URL persistence — needs surgical extension, not rearchitecture. Two new npm packages are required: `simplex-noise` ^4.0.3 for turbulent wind physics and `three-custom-shader-material` ^6.4.0 as a conditional upgrade for velvet nap rendering if `MeshPhysicalMaterial.sheen` alone proves visually insufficient. Everything else — silk anisotropy, velvet sheen, denim roughness, fabric physics — is achievable through existing Three.js `MeshPhysicalMaterial` properties and config objects with no new dependencies.
+This is a browser-based GPU-accelerated cloth/flag simulation editor targeting motion designers. The existing system (Phases 1–5) is fully implemented and validated: React 19 + React Three Fiber + Three.js r0.183, GPU vertex shader displacement via `onBeforeCompile` patching `MeshPhysicalMaterial`, 4-octave fBM turbulence, CPU Verlet-style per-frame uniform writes via `shaderUniformsRef`, and binary URL state serialization. The v1.2 milestone adds multi-directional wind — 1–4 simultaneous wind sources with organic direction drift, angular spread, named presets (Calm Breeze, Crosswind, Storm), and URL codec v2.
 
-The recommended build order is: turbulent wind first (zero new state, one formula swap, immediate visual win), then fabric preset state plus physics parameters, then per-fabric shader tuning, then URL codec v2. This ordering minimizes blast radius at each step — each phase is independently testable before the next adds complexity. The most important architectural decision is consolidating `weavePreset` (currently controls texture only) and the new `fabricPreset` (physics + shader) into a single unified concept with a URL codec version bump. Failing to do this creates two overlapping preset systems that confuse both users and developers.
+The recommended approach for v1.2 requires no new runtime dependencies. The GLSL uniform migration (single `uWindDir vec2` → `uWindDirs[4]` array) is the highest-risk structural change because it modifies shader strings that are frozen inside an empty-deps `useMemo`. This migration must be designed completely upfront and landed in one atomic commit — there is no safe incremental path. After that structural gate is cleared, the remaining work (CPU Lissajous drift computation, preset config objects, URL codec version bump) is straightforward additive change following already-proven patterns.
 
-The two highest-risk pitfalls are CPU budget from per-vertex noise evaluation (profile early on mid-range hardware — noise is 15-30x more expensive than the current `Math.sin`) and URL schema breakage (the existing version byte is written but silently discarded during decode — this must be fixed before any new parameters are added). Both are preventable with preparation and must be addressed at the start of their respective phases, not after.
+The primary risks are: (1) the GLSL array declaration must use a compile-time literal `4`, not a variable; (2) the `urlCodec.ts` version byte is currently discarded and must be honored before any new fields are added; and (3) preset click handlers must write refs directly to avoid one-frame stale uniform reads in `useFrame`. All three are avoidable with the mitigation strategies documented in PITFALLS.md. Overall confidence in the research findings is HIGH — all core patterns were verified against the live codebase and official Three.js/WebGL2 documentation.
 
 ---
 
@@ -19,154 +19,152 @@ The two highest-risk pitfalls are CPU budget from per-vertex noise evaluation (p
 
 ### Recommended Stack
 
-The v1.0 stack is fully validated through implementation in Phases 1-4. V1.1 adds exactly two runtime dependencies. `simplex-noise` v4 is a 2KB ESM-native TypeScript library yielding ~73M 2D samples/sec — the correct choice over the Three.js bundled `SimplexNoise` addon (which is class-based, unseeded, lacks TypeScript types) and over `noisejs` (CommonJS-only, abandoned). `three-custom-shader-material` v6 wraps `MeshPhysicalMaterial` to accept GLSL fragment hooks without the fragility of `onBeforeCompile` regex-patching. It is only needed if the velvet nap effect cannot be achieved with the built-in `sheen` properties — treat it as a conditional upgrade applied only after validating the no-custom-shader path.
+The v1.0 stack (React 19, R3F ^9.5, Three.js ^0.183.2, Tailwind 4, Vite 8, TypeScript 5.9) is fully validated through Phase 5 implementation. No new runtime dependencies are needed for v1.2. Multi-directional wind is implemented entirely via GLSL uniform arrays, CPU `useFrame` arithmetic, and a URL codec version bump — the project's existing three packages cover everything.
 
-**Core technologies (new for v1.1):**
-- `simplex-noise` ^4.0.3: turbulent wind force sampling — ESM-native, zero-dep, 2KB, TypeScript
-- `three-custom-shader-material` ^6.4.0: conditional velvet GLSL — extends MeshPhysicalMaterial without replacing its PBR pipeline
+**Core technologies for v1.2 (no new installs):**
+- Three.js ^0.183.2 (WebGL2/GLSL 300 es) — required for dynamic loop `break` on uniform comparison in GLSL; project already satisfies this
+- `onBeforeCompile` + `shaderUniformsRef` pattern — frozen at material creation, per-frame mutations via ref; the established GPU update path, unchanged for v1.2
+- CPU Lissajous phase offset drift — `angle = baseAngle + spread * t + drift * Math.sin(elapsedTime * shiftSpeed + i * 1.618)` per source; pure arithmetic, no library needed
+- `urlCodec.ts` binary Float32Array — version byte + N x float32; extend to fields 19–22, bump version byte to `2`
 
-**Core technologies (existing, validated):**
-- Three.js ^0.183 / React Three Fiber ^9.5: 3D rendering and declarative scene graph
-- Custom CPU wave-displacement model: per-vertex cloth displacement in `useFrame` — no physics engine overhead
-- base64url binary codec (`urlCodec.ts`): all state persisted as a single `?s=` URL parameter
-- React 19 / Vite 8 / TypeScript 5.9 / Tailwind 4: application framework
+**Critical version constraint:** WebGL2 (Three.js default since r118) is required for the GLSL `for` loop with `break` on a uniform integer comparison. The project's `^0.183.2` satisfies this with margin.
 
-See `.planning/research/STACK.md` for full alternatives considered and installation details.
+See `.planning/research/STACK.md` for the full patterns reference and alternatives considered.
 
 ### Expected Features
 
-The four new feature areas for v1.1 are orthogonal systems. Turbulent wind (noise replaces sine) and fabric presets (physics + shader bundled per type) are independent but both required for the milestone to feel complete. All table-stakes features use existing Three.js capabilities — no experimental APIs.
+**Must have (table stakes — v1.2 P1):**
+- Wind direction drift — slow sine/noise-driven angle evolution per source in CPU `useFrame`; removes the "set-and-forget" static angle tell
+- Multiple wind sources (1–4) — `uWindDirs[4]` uniform array + GLSL weighted summation loop producing visible interference cells
+- Angular spread control — CPU-side auto-distribution of N sources around base angle; one spread slider drives the geometry
+- Source count control — `uniform int uWindCount` gates the GLSL loop; fixed-size array of 4 avoids any shader recompile
+- Phase offset per source — golden ratio phase offset (`1.618`) baked into the displacement loop; zero cost, high organic payoff
+- Named presets (Calm Breeze, Crosswind, Storm) — TypeScript config objects each writing all wind params atomically
+- URL encoding — 4 new float fields at indices 19–22 in `urlCodec.ts` v2 with version-gated fallback decode
 
-**Must have (table stakes — v1.1 P1):**
-- Noise-based turbulent wind — simplex noise replaces sine wave; controls for turbulence intensity, wind speed, spatial scale
-- Four named fabric presets: Silk, Denim, Canvas, Velvet — each with a distinct physics profile AND distinct shader profile, applied atomically
-- Per-fabric physics — stiffness, weight, damping applied from preset config (existing wave-model constants promoted to configurable)
-- Per-fabric shader — Silk (anisotropy), Velvet (sheen + sheenRoughness), Denim (high roughness), Canvas (max roughness)
-- URL persistence updated to carry `fabricType` as a compact index field (v2 codec, backwards-compatible with v1 links)
+**Should have (differentiators — v1.2 P2):**
+- Per-source amplitude envelope — CPU-side `float[4]` uniform modulated by slow noise per source so sources wax/wane independently; highest organic feel payoff
+- Small per-source random offset in spread distribution — 30% random perturbation of spread per source breaks the mechanical symmetry of evenly-spaced sources
+- Asymmetric drift rates — multiply each source's `shiftSpeed` by an irrational constant (1.0, 1.17, 0.83, 1.31) to prevent synchronized gusting
 
-**Should have (differentiators — v1.1 P2, after user validation):**
-- Layered wind: two noise octaves (gust envelope + ripple detail) — if single-layer turbulence feels too uniform
-- Denim/Canvas weave normal map — if roughness alone is insufficient to distinguish from generic cloth
-- Wind turbulence spatial scale control — user control over gust size vs. flutter frequency
+**Defer to v2+:**
+- Per-source individual UI sliders — validate that spread abstraction is insufficient before adding 12 new controls
+- Wind visualization arrows — requires a second render pass; preset names carry semantic meaning instead
+- Mesh rotation to face wind — geometry architecture change that separates pole from cloth transform; out of scope for this milestone
 
-**Defer (v2+):**
-- Per-fabric physics override sliders — validate that preset defaults meet user needs first
-- Additional fabric types (Linen, Satin, Leather) — after preset paradigm is validated
-- Custom shader editor — explicitly deferred in PROJECT.md
+**Anti-features confirmed by research:**
+- GPU-side direction drift (angle evolved in GLSL) — makes current angle opaque to React state and URL codec; CPU drift is the correct approach
+- `material.needsUpdate = true` to change uniform structure mid-session — causes a visible shader recompile stall; fixed-size arrays with `uWindCount` are the solution
+- Physics engines (cannon-es, rapier) — incompatible with the GPU vertex shader displacement model
 
-See `.planning/research/FEATURES.md` for full dependency tree, competitor analysis, and prioritization matrix.
+See `.planning/research/FEATURES.md` for the full dependency tree, interference pattern analysis, and competitor feature comparison.
 
 ### Architecture Approach
 
-The architecture is eight targeted file changes to the existing six-component tree, plus two new pure-function modules. The flat `useState` model in `App.tsx` continues to work at 23 params (up from 19) — no state management library should be introduced. The critical structural decision is that fabric physics params must be passed as a grouped object prop rather than individually to avoid prop explosion and render cascade in the `ClothMesh` `useFrame` loop. Physics parameters read inside `useFrame` should be accessed via refs, not reactive props, per R3F performance docs.
+v1.2 modifies four existing files and adds one new pure module. The data flow is unchanged: App.tsx owns state, props flow through Scene.tsx to ClothMesh.tsx, `useFrame` writes uniforms via `shaderUniformsRef`. The structural change is confined to the two GLSL string constants in `ClothMesh.tsx` and the `onBeforeCompile` initialization block. All direction angle computation happens CPU-side in `useFrame`.
 
-**Modified components:**
-1. `App.tsx` — 4 new state values; `handleFabricTypeChange` handler; URL encode dependency array
-2. `ClothMesh.tsx` — wind formula swap (sine → noise); stiffness/weight/damping terms in loop; conditional material
-3. `ControlPanel.tsx` — fabric preset picker buttons; stiffness/weight/damping sliders
-4. `Scene.tsx` — props pass-through for new params
-5. `useWeaveTexture.ts` — `fabricType` param; velvet noise-based normal map case
-6. `urlCodec.ts` — v2 format (append 4 floats at positions 19-22); version-aware decoder with v1 fallback
+**Major components:**
+1. `ClothMesh.tsx` (MODIFIED) — GLSL string migration (`uWindDir` → `uWindDirs[4]`), displacement loop, per-source drift angle computation in `useFrame`
+2. `App.tsx` (MODIFIED) — 4 new `useState` fields (`windSourceCount`, `directionSpread`, `shiftSpeed`, `driftAmplitude`, `windPreset`); `handleWindPresetChange` writes refs AND state atomically to avoid stale uniform reads
+3. `ControlPanel.tsx` (MODIFIED) — Wind section extension: source count selector, spread slider, shift speed slider, preset buttons
+4. `urlCodec.ts` (MODIFIED) — version 2 encoder/decoder; version-gated decode with non-zero defaults for v1 payloads (`numSources: 1`, `driftSpeed: 0`, `spread: 0`)
+5. `src/presets/windPresets.ts` (NEW) — `WindPreset` type + `WIND_PRESETS` constant (calm/crosswind/storm); no React coupling
 
-**New pure modules:**
-1. `src/physics/windNoise.ts` — two-octave simplex turbulence, pure function, no React coupling
-2. `src/presets/fabricPresets.ts` — `FabricType` union type + `FABRIC_PRESETS` constant
+**Key constraint to preserve:** `useMemo(() => material, [])` with empty deps is non-negotiable. All new GLSL declarations (`uWindDirs[4]`, `uWindWeights[4]`, `uWindCount`, `uDirDrift`, `uShiftSpeed`) must be present in the original `CLOTH_UNIFORMS_GLSL` string from the first commit. There is no incremental path.
 
-See `.planning/research/ARCHITECTURE.md` for full data flow diagrams, anti-patterns, and scaling analysis.
+See `.planning/research/ARCHITECTURE.md` for the full system diagram, exact GLSL diff, and `useFrame` code shape.
 
 ### Critical Pitfalls
 
-1. **Per-vertex noise blows the CPU physics budget** — Simplex noise is 15-30x more expensive than `Math.sin`. At 961 vertices at 60fps this is 54,000 calls/second — invisible on an M2 dev machine, painful on mid-range Intel laptops. Mitigation: evaluate noise at a coarser spatial grid and interpolate to fill mesh vertices; cap at one noise call per grid cell, not one per vertex.
+1. **GLSL array size must be a compile-time literal** — declare `uniform vec2 uWindDirs[4]` with literal `4`, never a variable. Use `uniform int uWindCount` to gate loop iterations. Failure mode: silent shader compile error or wrong uniform type. (PITFALLS.md Pitfall 1)
 
-2. **URL schema break from adding new floats** — The version byte in `urlCodec.ts` is currently read and discarded (`void _version`). Adding new floats without implementing version-aware decoding makes all existing v1 shared URLs decode garbage into physics parameters. Implement version branching before adding any new field; append at positions 19+ only, never reorder.
+2. **All new uniform declarations must land in one atomic migration** — `CLOTH_UNIFORMS_GLSL` is frozen at material creation inside the empty-deps `useMemo`. Adding uniforms incrementally without recreating the material means the old shader program silently ignores them. Design the complete declaration set before touching any GLSL string. (PITFALLS.md Pitfall 2)
 
-3. **Shader recompile stall on preset switch** — Enabling a texture map that was previously null forces Three.js to recompile the shader program, causing a 50-200ms frame freeze. Pre-create one `MeshPhysicalMaterial` instance per fabric type at app startup; assign by reference on switch, never mutate.
+3. **URL codec version byte must be honored before adding any new field** — the current decoder does `void _version`. Adding fields 19–22 without version branching causes v1 URLs to decode `numSources = 0` (visually broken — cloth disappears). Implement version branching first: v1 payload → `numSources: 1`, `driftSpeed: 0`, `spread: 0`. (PITFALLS.md Pitfall 5)
 
-4. **Noise as a replacement jolts the simulation** — The current code writes vertex positions directly (`pos.setZ(i, wave)`). Replacing the sine with noise loses positional history and causes a visible snap. Add noise as an additive turbulence layer on top of the existing wave: `wave + crease + turbulence`.
+4. **Preset click handler must write refs directly, not just call setState** — when a preset fires 5 simultaneous setState calls, R3F's `useFrame` can read stale refs for one frame before effects run. Pattern: `handlePresetApply` writes all refs immediately then calls all state setters. (PITFALLS.md Pitfall 4)
 
-5. **`weavePreset` / `fabricPreset` naming collision** — The existing `weavePreset` (texture-only) and the new fabric preset (physics + shader) overlap in scope. Consolidate into a single `fabricType` field before adding any new parameters; the old URL field becomes a fallback decode path only.
+5. **Displacement amplitude must be normalized by source count** — summing N sources at full amplitude produces N× total displacement. Each source contributes `uAmplitude * uWindWeights[i]` where weights sum to 1.0 (or divide total by `float(uWindCount)`). Without this, adding sources makes the cloth look broken rather than more complex. (PITFALLS.md Pitfall 6)
 
-See `.planning/research/PITFALLS.md` for the full catalog including moderate pitfalls, UX pitfalls, and a phase-to-pitfall mapping table.
+6. **Direction drift aliasing at 0°/360° boundary** — if drift is accumulated on a raw degree scalar, angle wrap causes a visible cloth snap. Compute drift as `cos`/`sin` vectors directly; never recover an angle via `atan2` in the shader. (PITFALLS.md Pitfall 3)
 
 ---
 
 ## Implications for Roadmap
 
-The architecture research defines a four-phase build order with clean, independently-testable deliverables at each step.
+The dependency graph in FEATURES.md and the explicit build order in ARCHITECTURE.md together define a clear four-phase structure. Each phase has a single gate requirement and is independently testable.
 
-### Phase 1: Turbulent Wind Physics
+### Phase 1: GLSL and Uniform Migration
 
-**Rationale:** Zero new state, zero URL changes, zero UI changes. The blast radius is one formula line in `ClothMesh.tsx`. Delivers the most visually impactful change immediately and validates the noise approach before any other system depends on it.
+**Rationale:** Everything else in v1.2 depends on the GLSL array uniform being in place. This is the structural gate. It must be done completely and atomically — design the full declaration set, implement it, verify single-source behavior is preserved.
 
-**Delivers:** Noise-based turbulent cloth motion that replaces the visibly mechanical sine-wave flutter. Users can control turbulence intensity and speed with existing slider infrastructure.
+**Delivers:** `uWindDirs[4]` + `uWindWeights[4]` + `uWindCount` + `uDirDrift` + `uShiftSpeed` declared and initialized in `CLOTH_UNIFORMS_GLSL`; displacement loop converted from single `windProj` to weighted summation; existing single-source cloth behavior is visually unchanged at `count=1`.
 
-**Addresses:** Turbulent wind (P1 table stakes), wind controls preserved (P1 table stakes)
+**Addresses:** Multi-source infrastructure (table stakes prerequisite)
 
-**Avoids:** Pitfall 1 (CPU budget — profile before adding octaves), Pitfall 2 (jolt from replacement — additive layer pattern), Pitfall 8 (teleportation at low speed — temporal smoothing)
+**Avoids:** Pitfalls 1 and 2 — compile-time literal array size, atomic GLSL migration
 
-**Research flag:** Standard pattern. Noise-based cloth wind is well-documented in cloth simulation literature, Codrops, and Three.js examples. No additional research phase needed.
-
----
-
-### Phase 2: Fabric Preset State and Physics
-
-**Rationale:** Physics parameters must exist in React state before the URL codec can encode them. Must precede Phase 3 because `fabricType` state is required by the shader/texture system. The `weavePreset` → `fabricType` consolidation must happen at the start of this phase — not at Phase 4 — because it is a state model decision, not a codec extension.
-
-**Delivers:** Four named preset buttons (Silk/Denim/Canvas/Velvet) that each apply a complete physics profile. Stiffness, weight, and damping produce visibly different cloth behavior per fabric type by mapping to wave-model parameters — no physics engine changes required.
-
-**Addresses:** Fabric presets (P1 table stakes), per-fabric physics (P1 table stakes)
-
-**Avoids:** Pitfall 3 (URL schema break — consolidate `weavePreset` into `fabricType` before adding any fields), Pitfall 5 (prop drilling — group physics params into one object), Pitfall 10 (naming collision — replace `weavePreset`, not extend it), Pitfall 12 (stiffness instability — normalize sliders to validated 0-1 range)
-
-**Research flag:** Standard patterns. The decision to map stiffness/weight/damping to wave-model parameters rather than introducing a Verlet constraint rewrite is resolved by research — do not revisit.
+**Research flag:** Standard pattern. Three.js uniform array declaration is HIGH confidence from official docs and live codebase read. No additional research needed.
 
 ---
 
-### Phase 3: Per-Fabric Shader Realism
+### Phase 2: CPU Drift and Multi-Source useFrame Logic
 
-**Rationale:** Depends on `fabricType` state from Phase 2. `MeshPhysicalMaterial` properties are the correct starting point — silk anisotropy and velvet sheen are built-in, not experimental. CSM (custom GLSL) is a conditional escalation for velvet nap only, placed last to minimize risk while prior phases are validated.
+**Rationale:** With the GLSL in place, CPU-side angle computation is pure TypeScript arithmetic with no structural risk. Direction drift on a single source can be validated visually before wiring multi-source spread.
 
-**Delivers:** Visually distinct fabric appearances at default settings: silk has a tight directional specular (anisotropy), velvet has a wide retroreflective sheen (Charlie BRDF), denim reads as stiff matte, canvas as maximum matte. Each fabric type is visually distinguishable by a first-time user.
+**Delivers:** Per-source Lissajous drift computation in `useFrame`; new props (`windSourceCount`, `directionSpread`, `shiftSpeed`, `driftAmplitude`) threaded App → Scene → ClothMesh; sliders wired in ControlPanel. Visible interference cells when count > 1.
 
-**Addresses:** Per-fabric shader realism (P1 table stakes), fabric visual identity
+**Uses:** Lissajous phase offset pattern (1.618 golden ratio per-source phase offset, `i * spread / (count - 1) - 0.5` spread distribution)
 
-**Avoids:** Pitfall 4 (shader recompile — pre-create all material instances before UI wiring), Pitfall 6 (silk sheen misconfigured — expose `sheenRoughness` per preset, not hardcoded), Pitfall 7 (velvet needs anisotropy in addition to sheen — verify r154+ compatibility), Pitfall 9 (DataTexture not disposed — confirm cleanup on rapid preset switching)
+**Avoids:** Pitfalls 3 and 8 — drift aliasing via `cos`/`sin` vector approach; per-source independent drift rates prevent synchronized gusting
 
-**Research flag:** MeshPhysicalMaterial path is high-confidence standard patterns. If CSM is needed for velvet, allow a 1-2 hour technical spike to validate the GLSL hook approach before committing — not a full research phase.
+**Research flag:** Standard pattern. The exact Lissajous formula is this project's design decision (confirmed MEDIUM confidence) — budget a short visual tuning step, not additional research.
 
 ---
 
-### Phase 4: URL Codec v2 and Backwards Compatibility
+### Phase 3: Named Wind Presets
 
-**Rationale:** Codec changes affect all shared URLs. Done last so all new parameters are stable in state before encoding. One clean v2 migration is preferable to incremental float appends per prior phase.
+**Rationale:** Presets are pure config objects with no GLSL dependency beyond the sliders from Phase 2. They are the motion designer entry point and gate the feature feeling complete. Named presets must be present for the milestone to feel professional.
 
-**Delivers:** Shareable URLs that encode the complete v1.1 state (fabricType + physics overrides). Existing v1 shared links load correctly with canvas preset defaults for new fields.
+**Delivers:** `src/presets/windPresets.ts` module with `WIND_PRESETS` constant; Calm Breeze, Crosswind, Storm preset buttons in ControlPanel; `handleWindPresetChange` in App with the atomic ref+state write pattern.
 
-**Addresses:** URL persistence updated to carry preset (P1 table stakes)
+**Avoids:** Pitfall 4 (stale refs on preset apply), Pitfall 10 (no setState inside useFrame on tween)
 
-**Avoids:** Pitfall 3 (URL schema break — implement version-aware decode before writing new fields), Pitfall 11 (noise seed not persisted — document in release notes that wind pattern is procedural and not URL-preserved)
+**Research flag:** Standard pattern. Identical to v1.1 fabric preset implementation. Preset numeric values (shiftSpeed, driftAmplitude, spreadDegrees) are LOW confidence and require visual calibration against the running simulation — budget tuning time, not research time.
 
-**Research flag:** Standard pattern. The version-byte mechanism already exists; this is implementation, not research.
+---
+
+### Phase 4: URL Codec v2
+
+**Rationale:** URL persistence is the product's sharing mechanism. Codec changes are always last so all new parameters are stable before encoding. The version byte branching must be fully correct before any URL with new fields is shipped.
+
+**Delivers:** `urlCodec.ts` version 2 with fields 19–22 (`windSourceCount`, `windSpread`, `windShiftSpeed`, `windPreset`); v1 fallback decode with non-zero defaults; round-trip tests for all three wind preset names.
+
+**Avoids:** Pitfall 5 (version byte branching), Pitfall 11 (preset enum index ordering — use fixed lookup array, never reorder)
+
+**Research flag:** Standard pattern. The version-byte mechanism already exists; extension approach confirmed by direct file read.
 
 ---
 
 ### Phase Ordering Rationale
 
-- Wind turbulence first: no state, URL, or UI dependencies — maximum visual impact, minimum blast radius
-- Fabric preset state second: physics params must exist in state before shader or URL phases can use them; consolidation of `weavePreset` is a state model decision that must precede all subsequent phases
-- Shader realism third: depends on `fabricType` state; CSM risk is contained to the end where prior phases are validated
-- URL codec last: all new params must be stable before a codec version migration — doing it once is cleaner than incremental changes per phase
+- Phase 1 is the structural gate: Phases 2, 3, and 4 are all blocked on the GLSL migration being complete and tested
+- Phase 2 is the engine that brings the feature to life visually; all slider-observable behavior lands here
+- Phase 3 is a pure content/UX layer with no GLSL dependency — could overlap with late Phase 2 work if needed, but preset values need Phase 2 sliders to tune against
+- Phase 4 is always last for codec changes: all new params must be stable before a codec version migration; doing it once is cleaner than incremental appends
 
 ### Research Flags
 
-Phases with standard patterns (no research-phase needed):
-- **Phase 1 (Wind):** Noise-based cloth wind is well-documented across academic literature, Codrops, and Three.js examples.
-- **Phase 2 (Presets/Physics):** Config object pattern, flat state extension, wave-model parameter mapping are all established.
-- **Phase 4 (URL Codec):** Version-byte migration is mechanical; the existing codec is fully understood from direct source read.
+Phases with standard patterns (no additional research-phase needed):
+- **Phase 1:** THREE.js uniform array pattern is HIGH confidence from official docs and live codebase read
+- **Phase 2:** CPU angle drift math is established procedural animation technique; live codebase integration points are confirmed
+- **Phase 3:** Config object preset pattern is identical to v1.1 fabric preset implementation — fully proven
+- **Phase 4:** `urlCodec.ts` extension pattern is HIGH confidence from direct file read
 
-Phases that may benefit from a focused technical spike (not a full research-phase):
-- **Phase 3, CSM sub-task:** If velvet sheen requires `three-custom-shader-material`, validate the GLSL hook approach in isolation before integrating. 1-2 hours, not a day.
-- **Phase 1, performance validation:** Profile noise evaluation on a mid-range Windows laptop before shipping. If the physics loop exceeds 2ms, apply the spatial grid + interpolation mitigation before adding octaves.
+Phases needing a tuning step (not research, just visual calibration):
+- **Phase 2, drift formula:** The specific Lissajous constants and drift amplitude defaults require visual review in the running simulation. Not a research gap — a tuning gap.
+- **Phase 3, preset parameter values:** All numeric values in the ARCHITECTURE.md Decision 4 table are suggested starting points (LOW confidence). Plan a dedicated tuning pass before marking Phase 3 complete.
+- **Phase 1, flat shading faceting check (Pitfall 9):** After multi-source displacement is live, visually inspect for faceting at 3+ sources. If visible, increase mesh resolution from 30×30 to 50×60 — a single constant change.
 
 ---
 
@@ -174,45 +172,43 @@ Phases that may benefit from a focused technical spike (not a full research-phas
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | All packages verified against official repos and project package.json. Peer dep compatibility confirmed. `three-custom-shader-material` v6 confirmed against project's Three.js ^0.183. |
-| Features | MEDIUM-HIGH | Shader capabilities HIGH (Three.js docs confirmed). Physics direction MEDIUM — qualitative correctness is high, but specific numeric preset values require empirical calibration in the running simulation. Treat all numbers in `FABRIC_PRESETS` as first-pass estimates. |
-| Architecture | HIGH | Existing codebase read directly. All component integration points confirmed. Data flow patterns verified against R3F official pitfalls docs. |
-| Pitfalls | HIGH | 10 of 12 pitfalls confirmed directly against codebase reads or official Three.js GitHub issues. 2 pitfalls (noise teleportation, stiffness instability) are MEDIUM — known patterns, not yet codebase-confirmed because the feature is not yet built. |
+| Stack | HIGH | All patterns verified against live codebase (ClothMesh.tsx, urlCodec.ts) and Three.js official uniform docs; no new dependencies required |
+| Features | MEDIUM-HIGH | Core feature design (array uniform, interference superposition) HIGH from GPU Gems + official docs; preset parameter numeric values LOW — require empirical tuning in-simulation |
+| Architecture | HIGH | Build order and component boundaries derived directly from live code reads; exact GLSL diff and useFrame code shape documented |
+| Pitfalls | HIGH | All critical pitfalls sourced from direct analysis of the actual failure modes in the existing codebase; not theoretical |
 
 **Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **Fabric physics numeric values require empirical calibration:** Research provides qualitative direction (silk = low stiffness, denim = high stiffness) but specific numbers for wave-model parameters require iteration in the running simulation. Treat all numeric preset values as first-pass estimates requiring visual review. LOW confidence for specific numbers.
+- **Preset parameter calibration (LOW confidence):** The numeric values for Calm Breeze, Crosswind, Storm (shiftSpeed, driftAmplitude, spreadDegrees) are research-suggested starting points from ARCHITECTURE.md Decision 4. Treat them as first-pass estimates; plan a visual tuning pass within Phase 3.
 
-- **Velvet anisotropy requires version check:** Three.js `anisotropy` on `MeshPhysicalMaterial` was added in r154. The project uses ^0.183 (well above that threshold) but confirm the property is wired correctly in the existing `ClothMesh.tsx` before relying on it. Verify at the start of Phase 3.
+- **Flat shading faceting at multi-source interference:** Pitfall 9 flags that 3+ sources may produce visible polygon-scale faceting at the current 30×30 mesh resolution. This is a post-implementation visual check, not a blocker. The fix (single mesh resolution constant) takes minutes once the problem is observed.
 
-- **CSM necessity unknown until visual review:** Whether `three-custom-shader-material` is needed for velvet nap depends on how built-in `sheen` values look in the actual HDRI lighting environment. Do not install CSM speculatively — validate the no-custom-shader path first.
-
-- **CPU noise performance on non-dev hardware:** Simplex noise per-vertex cost is theoretically within budget (~0.1ms/frame at 961 vertices) but must be confirmed with `performance.now()` on a mid-range Windows laptop before finalizing the implementation. Profile in Phase 1 before adding octaves.
+- **Amplitude envelope per source (P2 feature):** Deferred from v1.2 core. If multi-source still feels like "noisier single direction" after launch, this is the next lever — CPU-side `float[4]` amplitude uniform driven by per-source slow noise. ARCHITECTURE.md documents the implementation shape.
 
 ---
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- `src/components/ClothMesh.tsx`, `src/App.tsx`, `src/utils/urlCodec.ts`, `src/components/Scene.tsx`, `src/hooks/useWeaveTexture.ts` — direct codebase reads; all integration specifics derived from these
-- https://github.com/jwagner/simplex-noise.js — v4.0.3 API, TypeScript declarations, performance benchmarks
-- https://raw.githubusercontent.com/FarazzShaikh/THREE-CustomShaderMaterial/master/package/package.json — v6.4.0 peer deps confirmed against project's three ^0.183
-- https://threejs.org/docs/#api/en/materials/MeshPhysicalMaterial — sheen, sheenRoughness, anisotropy, anisotropyRotation confirmed stable
-- https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md — sheen spec compliance
-- https://r3f.docs.pmnd.rs/advanced/pitfalls — R3F performance patterns, ref-in-useFrame pattern
-- Three.js GitHub issues #11341, #1782 — shader recompile stall on texture map toggle confirmed
+- Project `src/components/ClothMesh.tsx` — direct read confirming GLSL constants, uniform names, `shaderUniformsRef` pattern, `useFrame` mutation approach
+- Project `src/utils/urlCodec.ts` — direct read confirming binary float32 append/version-bump extension pattern
+- Project `package.json` — confirmed Three.js ^0.183.2, no physics engine dependency
+- https://threejs.org/manual/en/uniform-types.html — `uniform vec2 arr[4]` uses `{ value: [new Vector2(), ...] }`, mutation by `.set()` element
+- https://discourse.threejs.org/t/passing-in-array-of-vectors-as-a-uniform/14007 — array-of-Vector2 pattern and `.value` wrapper requirement confirmed
+- https://webgl2fundamentals.org/webgl/lessons/webgl2-whats-new.html — WebGL2 dynamic uniform array indexing and loop `break` on uniform confirmed
+- https://www.khronos.org/opengl/wiki/Uniform_(GLSL) — uniform array sizing rules, compile-time constant requirement
 
 ### Secondary (MEDIUM confidence)
-- https://knarkowicz.wordpress.com/2018/01/04/cloth-shading/ — Charlie distribution for velvet BRDF
-- https://tympanus.net/codrops/2020/02/11/how-to-create-a-physics-based-3d-cloth-with-cannon-js-and-three-js/ — noise3D wind pattern in cloth simulation
-- https://support.marvelousdesigner.com/hc/en-us/articles/47358432358809 — fabric physical properties (qualitative direction for preset tuning)
-- https://www.researchgate.net/publication/287591096 — garment wind field simulation via Perlin noise
+- https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis — Crysis additive wind summation pattern (2007; additive superposition math is foundational)
+- https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-6-gpu-generated-procedural-wind-animations-trees — GPU-generated procedural wind superposition
+- https://catlikecoding.com/unity/tutorials/flow/waves/ — Gerstner wave superposition, direction parameters, organic interference
+- https://jessekaukonen.net/blog_interference.html — wave interference visual behavior in GLSL
 
 ### Tertiary (LOW confidence — requires empirical validation)
-- Numeric preset values for stiffness/weight/damping — inferred from Blender/Marvelous Designer qualitative descriptions; must be calibrated in-browser against visual reference
-- Specific shader value starting points (silk anisotropy 0.7-1.0, velvet sheenRoughness 0.3-0.5) — derived from Three.js docs and reference implementations; treat as starting points for tuning, not final values
+- Forum discussions (Unity, GameDev.tv, WickedEngine) — used only for confirming perceptual design goals of organic vs. computed wind feel; not implementation details
+- Preset numeric values (shiftSpeed, driftAmplitude, spreadDegrees per preset) — inferred from literature and simulation patterns; must be calibrated visually in the browser
 
 ---
 *Research completed: 2026-03-22*

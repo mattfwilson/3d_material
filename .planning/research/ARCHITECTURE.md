@@ -1,5 +1,458 @@
 # Architecture Research
 
+**Domain:** Browser-based 3D cloth material editor — v1.2 Multi-Directional Wind milestone
+**Researched:** 2026-03-22
+**Confidence:** HIGH (existing codebase read directly; Three.js uniform docs verified; prior v1.1 architecture retained with addendum)
+
+> This file extends the v1.1 architecture document. All v1.1 content is retained below the horizontal
+> rule. The new section above the rule covers v1.2 multi-directional wind architecture exclusively.
+
+---
+
+## V1.2 ADDENDUM: Multi-Directional Wind Architecture
+
+### What Already Exists (From Phase 05-01)
+
+The displacement engine is now entirely on the GPU. This is the load-bearing fact for all v1.2 decisions.
+
+| What Exists | Location | Implication for v1.2 |
+|-------------|----------|----------------------|
+| `uWindDir: vec2` uniform | `CLOTH_UNIFORMS_GLSL` string in `ClothMesh.tsx` | Must be replaced or extended — the string is concatenated at compile time |
+| Wind projection: `position.x * uWindDir.x + position.y * uWindDir.y` | `CLOTH_DISPLACEMENT_GLSL` | This is the one line that must become a summation over N source directions |
+| `shaderUniformsRef.current` pattern | `ClothMesh.tsx` `useFrame` | Per-frame uniform writes are already established — new uniforms use the same pattern |
+| `useMemo([], [])` empty deps | `ClothMesh.tsx` | Cannot change. Any new GLSL must be injected at the same `onBeforeCompile` call. |
+| `CLOTH_UNIFORMS_GLSL` exported string | `ClothMesh.tsx` | To add new uniforms, modify this exported string — shader tests import it directly |
+| `CLOTH_DISPLACEMENT_GLSL` exported string | `ClothMesh.tsx` | To change displacement logic, modify this exported string |
+
+The constraint that drives every decision below: **the GLSL uniform declarations and displacement formula exist as template strings that are frozen at material creation time.** Adding new uniforms means modifying those strings, which happens inside the empty-deps `useMemo`. New uniform values are still written per-frame via `shaderUniformsRef.current`.
+
+---
+
+### Decision 1: Uniform Strategy — Flat Arrays Over Structs
+
+**Verdict: Use flat uniform arrays. Specifically: `uniform vec2 uWindDirs[4]` and `uniform float uWindWeights[4]`, with a separate `uniform int uWindCount` for the active source count.**
+
+**Why not structs:**
+GLSL structs as uniform arrays (`uniform WindSource sources[4]`) are valid GLSL ES 3.0 / WebGL 2 syntax and Three.js supports them via `shader.uniforms.sources = { value: [{ dir: new THREE.Vector2(), weight: 1.0 }, ...] }`. However, the JavaScript-side uniform update pattern using `shaderUniformsRef.current` is already built around named scalar/vector uniforms. Struct array updates require indexing into a JavaScript array of plain objects and calling `.set()` on nested `Vector2` properties — it is more verbose with no benefit for 1–4 sources.
+
+**Why not N separate uniforms (`uWindDir0`, `uWindDir1`, ...):**
+Separate uniforms work but require writing the displacement summation loop in GLSL by hand using if-else branches instead of a for loop over the array. GLSL ES does not allow variable loop bounds unless the compiler can statically unroll — but `for (int i = 0; i < uWindCount; i++)` is legal in GLSL ES 3.0 (WebGL 2) because `uWindCount` is a uniform, not a loop-variable-bound from a non-uniform expression. The loop form is cleaner and exactly what the displacement code needs.
+
+**Concrete uniform declarations (replace `CLOTH_UNIFORMS_GLSL` additions):**
+
+```glsl
+// Replace:
+uniform vec2 uWindDir;
+
+// With:
+uniform vec2 uWindDirs[4];    // pre-normalized direction vectors, one per source
+uniform float uWindWeights[4]; // relative strength per source, sums to 1.0
+uniform int uWindCount;        // active source count: 1-4
+uniform float uDirDrift;       // how far each source's angle drifts (radians amplitude)
+uniform float uShiftSpeed;     // how fast drift oscillates (time scale)
+```
+
+**Why `uWindCount` as int not float:** GLSL ES 3.0 allows `uniform int`. Three.js passes JavaScript integers as `{ value: 2 }` — the renderer maps to `uniform1i`. No issues with this approach (HIGH confidence, Three.js uniform type docs confirmed).
+
+**JavaScript-side uniform values (in `onBeforeCompile`):**
+
+```typescript
+shader.uniforms.uWindDirs = {
+  value: [
+    new THREE.Vector2(1, 0),
+    new THREE.Vector2(0, 1),
+    new THREE.Vector2(-1, 0),
+    new THREE.Vector2(0, -1),
+  ]
+}
+shader.uniforms.uWindWeights = { value: [1.0, 0.0, 0.0, 0.0] }
+shader.uniforms.uWindCount = { value: 1 }
+shader.uniforms.uDirDrift = { value: 0.0 }
+shader.uniforms.uShiftSpeed = { value: 0.5 }
+```
+
+Always allocate all 4 entries in both arrays even when `uWindCount < 4`. GLSL array declarations with a fixed size of 4 must have 4 entries in the JavaScript value — the shader simply ignores entries above `uWindCount`.
+
+---
+
+### Decision 2: Direction Drift — CPU Angle Evolution, GPU Projection
+
+**Verdict: Compute drifted angle vectors on the CPU in `useFrame`, write updated `Vector2` values into `uWindDirs` per frame. Do NOT animate angles in GLSL.**
+
+**Why not GPU-side drift (animating angles inside the vertex shader):**
+Animating the direction vector inside the vertex shader is tempting — `uTime` is already available. The approach would be: `float driftedAngle = baseAngle + uDirDrift * sin(uTime * uShiftSpeed + sourceIndex * 1.3)`. This works visually but creates a hard decoupling problem: the CPU cannot know what direction the cloth is "currently" experiencing because the angle computation is opaque inside the shader. When the user adjusts `directionSpread` or changes source count, the CPU has no way to set a consistent starting angle for the new configuration. The visual snap would be noticeable.
+
+**Why CPU angle evolution wins:**
+- Angles are computed in `useFrame` from `clock.elapsedTime` — same value the shader already sees in `uTime`
+- CPU writes updated `Vector2` direction values into `uWindDirs` per frame via `shaderUniformsRef.current`
+- Full control over spread, count, and preset transitions — CPU can lerp between configurations smoothly
+- Zero additional GLSL complexity — the shader just uses whatever direction vectors it receives
+
+**CPU drift computation shape (in `useFrame`):**
+
+```typescript
+// Per source i (0 to windSourceCount-1):
+const baseAngle = baseAngleRef.current + i * spreadRef.current
+const drift = driftRef.current * Math.sin(clock.elapsedTime * shiftSpeedRef.current + i * 1.618)
+const angle = baseAngle + drift
+;(u.uWindDirs.value as THREE.Vector2[])[i].set(Math.cos(angle), Math.sin(angle))
+```
+
+The golden ratio offset (1.618) between sources ensures the drift oscillations of different sources are phase-offset and feel independent rather than synchronized.
+
+**Spreading sources:** `directionSpread` (radians) is divided evenly between sources centered on the base `windDirection`. For 2 sources with spread π/4: source 0 at `baseAngle - π/8`, source 1 at `baseAngle + π/8`.
+
+---
+
+### Decision 3: GLSL Displacement — Weighted Summation Loop
+
+**The existing single-source wind projection:**
+
+```glsl
+float windProj = position.x * uWindDir.x + position.y * uWindDir.y;
+float sineDisp = sin(windProj * uFrequency + t) * uAmplitude;
+```
+
+**Replace with a weighted sum over active sources:**
+
+```glsl
+float sineDisp = 0.0;
+for (int i = 0; i < 4; i++) {
+  if (i >= uWindCount) break;
+  float windProj = position.x * uWindDirs[i].x + position.y * uWindDirs[i].y;
+  sineDisp += sin(windProj * uFrequency + t) * uAmplitude * uWindWeights[i];
+}
+```
+
+The `break` on `i >= uWindCount` is legal in GLSL ES 3.0. The loop runs at most 4 times — static maximum enables GPU compiler to unroll it.
+
+**Interference:** When 2+ sources with different angles contribute to `sineDisp`, their sine waves add coherently where phases align and cancel where phases oppose. This produces natural-looking interference patterns with no additional math.
+
+**fBM turbulence remains unchanged.** The `noiseDisp` calculation (`fbm(noiseCoord) * uTurbulenceIntensity * 0.3`) is already direction-agnostic — it adds organic variation on top of the directional sine regardless of source count.
+
+---
+
+### Decision 4: Named Presets — Parameter Mappings
+
+Presets set the following CPU-side state values, which flow through to uniform writes in `useFrame`:
+
+| Preset | windSourceCount | directionSpread (rad) | shiftSpeed | driftAmplitude | Visual Character |
+|--------|----------------|----------------------|------------|----------------|-----------------|
+| Calm Breeze | 1 | 0 | 0.1 | 0.15 | Single slow drift, barely shifting |
+| Crosswind | 2 | π/3 (60°) | 0.4 | 0.35 | Two competing streams, crossing ripples |
+| Storm | 4 | π (180°) | 1.2 | 0.8 | All four sources, chaotic interference |
+
+These values are suggestions for tuning — final values require visual review. They are defined as constants in a new `windPresets.ts` module (not inside `ClothMesh.tsx`).
+
+---
+
+### System Overview (v1.2)
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                      App.tsx  (State Owner)                          │
+│  Adds: windSourceCount, directionSpread, shiftSpeed, driftAmplitude  │
+│  Adds: windPreset ('calm' | 'crosswind' | 'storm' | 'custom')        │
+│  handleWindPresetChange → sets all 4 wind params atomically           │
+│  URL codec update deferred to Phase (URL Codec v2)                   │
+└────────────────────────┬─────────────────────────────────────────────┘
+                         │ props
+                         ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│  ControlPanel.tsx                                                     │
+│  Wind section extended: add source count, spread, shift speed sliders │
+│  Add preset buttons: Calm Breeze / Crosswind / Storm                  │
+└──────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────┐
+│  Canvas (R3F)                                                         │
+│  ┌──────────────────────────────────────────────────────────────┐    │
+│  │  Scene.tsx (props pass-through — adds new wind params)        │    │
+│  └─────────────────────────┬────────────────────────────────────┘    │
+│                             │                                         │
+│  ┌──────────────────────────▼────────────────────────────────────┐   │
+│  │  ClothMesh.tsx                                                  │   │
+│  │  MODIFIED: CLOTH_UNIFORMS_GLSL — replace uWindDir with array   │   │
+│  │  MODIFIED: CLOTH_DISPLACEMENT_GLSL — single proj → sum loop    │   │
+│  │  NEW props: windSourceCount, directionSpread, shiftSpeed,      │   │
+│  │             driftAmplitude (all refs, all read in useFrame)    │   │
+│  │  useFrame: angle drift computed per source, writes uWindDirs   │   │
+│  └────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────┐
+│  New Pure Modules (no React)                                          │
+│  src/presets/windPresets.ts — WindPreset type + WIND_PRESETS constant │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+### Component Responsibilities: New vs Modified
+
+| Component | Change Type | What Changes |
+|-----------|------------|--------------|
+| `src/presets/windPresets.ts` | NEW | WindPreset type, WIND_PRESETS constant (calm/crosswind/storm) |
+| `src/components/ClothMesh.tsx` | MODIFIED | CLOTH_UNIFORMS_GLSL: uWindDir → uWindDirs[4] + uWindWeights[4] + uWindCount + uDirDrift + uShiftSpeed. CLOTH_DISPLACEMENT_GLSL: single projection → for-loop summation. New props + refs. useFrame: drift angle computation per source. |
+| `src/components/ControlPanel.tsx` | MODIFIED | Wind section: add source count selector, spread slider, shift speed slider, preset buttons |
+| `src/components/Scene.tsx` | MODIFIED | Props pass-through for new wind params |
+| `src/App.tsx` | MODIFIED | New useState for windSourceCount, directionSpread, shiftSpeed, driftAmplitude, windPreset; handleWindPresetChange handler |
+| `src/utils/urlCodec.ts` | NOT YET — URL codec update is a separate phase | v1 codec unchanged in this milestone |
+
+---
+
+### Integration Points: Exact Uniform Changes
+
+**Removed uniforms (from `CLOTH_UNIFORMS_GLSL`):**
+
+```glsl
+uniform vec2 uWindDir;   // ← REMOVE this line
+```
+
+**Added uniforms (to `CLOTH_UNIFORMS_GLSL`):**
+
+```glsl
+uniform vec2 uWindDirs[4];
+uniform float uWindWeights[4];
+uniform int uWindCount;
+uniform float uDirDrift;
+uniform float uShiftSpeed;
+```
+
+**Removed initialization (from `onBeforeCompile` in `ClothMesh.tsx`):**
+
+```typescript
+shader.uniforms.uWindDir = { value: new THREE.Vector2(...) }
+```
+
+**Added initialization (in `onBeforeCompile`):**
+
+```typescript
+shader.uniforms.uWindDirs    = { value: [new THREE.Vector2(1,0), new THREE.Vector2(0,1), new THREE.Vector2(-1,0), new THREE.Vector2(0,-1)] }
+shader.uniforms.uWindWeights = { value: [1.0, 0.0, 0.0, 0.0] }
+shader.uniforms.uWindCount   = { value: 1 }
+shader.uniforms.uDirDrift    = { value: 0.0 }
+shader.uniforms.uShiftSpeed  = { value: 0.5 }
+```
+
+**Removed from `useFrame`:**
+
+```typescript
+const windAngleRad = windDirectionRef.current * Math.PI / 180
+;(u.uWindDir.value as THREE.Vector2).set(Math.cos(windAngleRad), Math.sin(windAngleRad))
+```
+
+**Added to `useFrame` (replaces wind direction update):**
+
+```typescript
+const baseAngle = windDirectionRef.current * Math.PI / 180
+const count = windSourceCountRef.current
+const spread = directionSpreadRef.current
+const drift = driftAmplitudeRef.current
+const shiftSpd = shiftSpeedRef.current
+const dirs = u.uWindDirs.value as THREE.Vector2[]
+const weights = u.uWindWeights.value as number[]
+
+for (let i = 0; i < 4; i++) {
+  if (i < count) {
+    const spreadOffset = count > 1 ? spread * (i / (count - 1) - 0.5) : 0
+    const driftOffset = drift * Math.sin(clock.elapsedTime * shiftSpd + i * 1.618)
+    const angle = baseAngle + spreadOffset + driftOffset
+    dirs[i].set(Math.cos(angle), Math.sin(angle))
+    weights[i] = 1.0 / count  // equal weights; could be art-directed
+  } else {
+    dirs[i].set(0, 0)
+    weights[i] = 0.0
+  }
+}
+u.uWindCount.value = count
+u.uDirDrift.value = drift
+u.uShiftSpeed.value = shiftSpd
+```
+
+---
+
+### Build Order
+
+Dependencies drive this order. Each step is independently testable.
+
+#### Step 1: GLSL and Uniform Migration (no new state, no new UI)
+
+1. Modify `CLOTH_UNIFORMS_GLSL` in `ClothMesh.tsx`: remove `uWindDir`, add the 5 new uniforms
+2. Modify `CLOTH_DISPLACEMENT_GLSL`: replace single-projection line with for-loop summation
+3. Modify `onBeforeCompile` initialization: swap `uWindDir` for the 5 new uniforms
+4. Modify `useFrame`: swap wind angle computation for drift-loop computation
+5. Add new props and refs for the 4 new params; update `useEffect` syncs
+
+**Validation gate:** At this step, the cloth still works with 1 source (same as before). Set `windSourceCount=1, directionSpread=0, driftAmplitude=0, shiftSpeed=0` and verify the cloth motion is identical to Phase 05-02. The GLSL tests (`ClothMesh.test.tsx`) must all pass with updated GLSL string content.
+
+**Why first:** Zero new UI, zero new state in App.tsx. If the GLSL change breaks something, the blast radius is one component. This is the highest-risk change (GLSL surgery on a working shader) and must be isolated.
+
+#### Step 2: App State + Preset Data
+
+1. Create `src/presets/windPresets.ts` with `WindPreset` type and `WIND_PRESETS` constant
+2. Add `windSourceCount`, `directionSpread`, `shiftSpeed`, `driftAmplitude`, `windPreset` to `App.tsx` state
+3. Add `handleWindPresetChange` handler in `App.tsx`
+4. Wire props through `Scene.tsx`
+
+**Why second:** Shader must be correct before wiring state to it. State is cheap to add; shader bugs are expensive to debug if state is also changing.
+
+#### Step 3: ControlPanel UI
+
+1. Extend Wind section in `ControlPanel.tsx` with 3 new sliders (source count, spread, shift speed)
+2. Add Calm Breeze / Crosswind / Storm preset buttons
+3. Update tests for new slider count and preset button presence
+
+**Why third:** UI is the last layer to add. It cannot break the GLSL or the state model.
+
+#### Step 4: Visual Review and Preset Tuning
+
+1. Run dev server, exercise all presets and slider combinations
+2. Tune `WIND_PRESETS` constant values for visual quality
+3. Verify interference patterns at Crosswind and Storm presets are visually compelling
+
+**Note: URL encoding is explicitly out of scope for this milestone.** New wind params are not URL-persisted until a URL Codec v2 phase. Users who share URLs from v1.2 will get the default wind configuration when recipients open the link. This is acceptable and documented behavior.
+
+---
+
+### Data Flow: Direction Drift
+
+```
+User drags "Shift Speed" slider
+    ↓
+App.tsx setState(shiftSpeed)
+    ↓
+useEffect syncs shiftSpeedRef.current = shiftSpeed
+    ↓
+useFrame (each frame):
+  baseAngle = windDirectionRef.current * π/180
+  for i in 0..windSourceCount:
+    driftOffset = driftAmplitude * sin(clock.elapsedTime * shiftSpeed + i * 1.618)
+    angle = baseAngle + spreadOffset + driftOffset
+    uWindDirs[i].set(cos(angle), sin(angle))
+    ↓
+GPU receives updated uWindDirs[4] via uniform upload
+    ↓
+Vertex shader: sineDisp = Σ sin(pos · uWindDirs[i] * uFrequency + t) * uAmplitude * uWindWeights[i]
+    ↓
+Displaced vertices → flat-shaded normals via dFdx/dFdy → rendered frame
+```
+
+### Data Flow: Preset Selection
+
+```
+User clicks "Crosswind" button
+    ↓
+ControlPanel calls onWindPresetChange('crosswind')
+    ↓
+App.tsx handleWindPresetChange('crosswind'):
+  setWindPreset('crosswind')
+  setWindSourceCount(WIND_PRESETS.crosswind.sourceCount)      // 2
+  setDirectionSpread(WIND_PRESETS.crosswind.directionSpread)  // π/3
+  setShiftSpeed(WIND_PRESETS.crosswind.shiftSpeed)            // 0.4
+  setDriftAmplitude(WIND_PRESETS.crosswind.driftAmplitude)    // 0.35
+    ↓
+useEffect syncs all 4 refs on next tick
+    ↓
+useFrame: drift loop uses new param values → uWindDirs updated
+    ↓
+Cloth transitions smoothly to crosswind pattern within 1-2 seconds of drift
+```
+
+---
+
+### Anti-Patterns
+
+#### Anti-Pattern 1: Animating Angle Drift Inside the GLSL Vertex Shader
+
+**What people do:** Compute drifted direction as `baseAngle + uDirDrift * sin(uTime * uShiftSpeed + float(i) * 1.618)` entirely within the vertex shader, passing only a static `uBaseAngle` from the CPU.
+
+**Why it's wrong:** The CPU loses visibility into current direction state. On preset change, the CPU cannot lerp from "current" to "target" angles because it doesn't know what the current angle is (it's inside the GPU). Visual snaps occur on preset switch. Debugging wind behavior requires shader inspection tools rather than console logging.
+
+**Do this instead:** Compute all angle arithmetic on CPU in `useFrame`. Write normalized `vec2` direction vectors to `uWindDirs` per frame. The shader only receives pre-baked direction vectors and does not compute angles itself.
+
+#### Anti-Pattern 2: Adding `windSourceCount` to the `useMemo` Dependencies Array
+
+**What people do:** Pass `windSourceCount` as a prop, notice the GLSL loop limit has changed, and add it to `useMemo`'s deps to "make it reactive."
+
+**Why it's wrong:** Adding any value to `useMemo([], [deps])` triggers a complete shader recompile when that value changes. The GLSL loop bound is a static `4` (always loops up to 4, breaking early via `uWindCount`). The active count is controlled by the `uWindCount` uniform, not the GLSL loop bound. No recompile is needed for source count changes.
+
+**Do this instead:** Keep `useMemo([], [])` with empty deps. Write `u.uWindCount.value = count` in `useFrame`. The for-loop in GLSL always iterates up to 4 and breaks early based on the uniform value.
+
+#### Anti-Pattern 3: Using Variable Loop Bounds in GLSL
+
+**What people do:** Write `for (int i = 0; i < uWindCount; i++)` treating `uWindCount` as a loop terminator.
+
+**Why it's wrong:** GLSL ES 2.0 (WebGL 1) does not allow loop bounds that depend on uniforms — requires constant or constant-expression bounds. However, this codebase uses Three.js r153+ which targets WebGL 2 / GLSL ES 3.0 by default, and GLSL ES 3.0 does allow this. The safe pattern regardless of WebGL version is `for (int i = 0; i < 4; i++) { if (i >= uWindCount) break; ... }` — this is the recommended form above and is broadly compatible.
+
+**Do this instead:** Use `for (int i = 0; i < 4; i++) { if (i >= uWindCount) break; ... }` — static upper bound, runtime exit condition.
+
+#### Anti-Pattern 4: Equal Weight Distribution at All Times
+
+**What people do:** Fix weights as `1.0 / windSourceCount` for equal contribution from all sources.
+
+**Why it's fine for MVP but limiting later:** Equal weights produce symmetric interference. For a richer Storm preset, slightly unequal weights (e.g., one dominant source + three weaker ones) produce more natural asymmetric turbulence. The `uWindWeights` array exists precisely to allow this without code changes. For v1.2, equal weights are correct. If presets need tuning, adjust `WIND_PRESETS` weight definitions without touching the GLSL.
+
+---
+
+### Pitfalls Specific to v1.2 (New, Extends PITFALLS.md)
+
+#### Pitfall A: GLSL String Tests Break on Uniform Rename
+
+**What goes wrong:** `ClothMesh.test.tsx` imports `CLOTH_UNIFORMS_GLSL` and asserts it contains `'uWindDir'`. After replacing `uWindDir` with `uWindDirs[4]`, these tests fail immediately.
+
+**Prevention:** Before modifying the GLSL strings, update the test assertions first (TDD order). The tests become the specification: update assertions to expect `uWindDirs` and `uWindCount`, run tests to confirm failure, then modify the GLSL strings to pass.
+
+#### Pitfall B: Three.js Array Uniform Value Must Be Pre-allocated to Fixed Size
+
+**What goes wrong:** Initializing `uWindDirs` with only `windSourceCount` entries (e.g., 2 for Crosswind) rather than always 4. When `windSourceCount` later increases to 4, the `value` array has only 2 `Vector2` objects. The GPU uniform upload attempts to write 4 vectors but only 2 exist in the JavaScript array — Three.js silently uploads garbage or zeros for the missing entries.
+
+**Prevention:** Always allocate all 4 `Vector2` objects in `onBeforeCompile`. The `useFrame` loop writes to all 4 indices on every frame, zeroing out the inactive ones (`dirs[i].set(0,0), weights[i] = 0.0`). The GLSL ignores them because `i >= uWindCount` breaks early.
+
+#### Pitfall C: `windDirection` (Existing Prop) Must Remain as the Base Angle
+
+**What goes wrong:** The existing `windDirection` prop (degrees, used to compute base wind angle) is a pre-existing user control wired through App → Scene → ClothMesh. The v1.2 drift system centers all sources around this base angle. If the existing `windDirection` slider is removed or its URL encoding changed, existing shared URLs break.
+
+**Prevention:** Keep `windDirection` exactly as-is. The new `directionSpread` param is additive on top of it. In `useFrame`, the existing `windDirectionRef.current * Math.PI / 180` becomes the `baseAngle` that all sources are spread around. Do not rename or remove `windDirection`.
+
+#### Pitfall D: Interference Amplitude Can Exceed `uAmplitude` Limit
+
+**What goes wrong:** With 4 equal-weight sources each contributing `uAmplitude * 0.25`, the maximum constructive interference is `uAmplitude` (same as 1 source). However, if weights are tuned unevenly (e.g., `[0.6, 0.2, 0.1, 0.1]`), the dominant source alone contributes `0.6 * uAmplitude`. Combined with the fBM noise displacement (`fbm * turbulenceIntensity * 0.3`), total displacement can exceed the left-pinning assumption and look like the cloth is stretching rather than waving.
+
+**Prevention:** At equal weights (`1/N`), total sine amplitude is bounded by `uAmplitude` — this is correct and identical to 1-source behavior at maximum constructive interference. Document that unequal weight tuning in `WIND_PRESETS` should keep `sum(weights) == 1.0` for amplitude consistency.
+
+---
+
+### Scaling Considerations
+
+This is a single-user browser tool. The v1.2 multi-source additions are negligible in cost.
+
+| Concern | 1 Source (Current) | 4 Sources (v1.2 Storm) |
+|---------|-------------------|------------------------|
+| GPU vertex shader cost | 1 sine + fBM | 4 sines + fBM — ~3× sine math; still negligible vs fBM |
+| CPU `useFrame` angle math | 1 trig call | 4 trig calls — ~0.002ms total |
+| Uniform upload bandwidth | 1 vec2 per frame | 5 uniforms per frame (vec2[4] + float[4] + int) — still sub-microsecond |
+| GLSL compile time | Baseline | Same shader program — loop is static; no recompile on source count change |
+
+The 4-source fBM noise dominates the GPU vertex cost by approximately 20:1 compared to the additional sine evaluations. Multi-source wind is effectively free.
+
+---
+
+## Sources
+
+- Three.js uniform types manual — https://threejs.org/docs/index.html#api/en/core/Uniform (HIGH confidence — official docs)
+- Three.js forum: Passing arrays of vectors as uniforms — https://discourse.threejs.org/t/passing-in-array-of-vectors-as-a-uniform/14007 (HIGH confidence — confirmed against official docs)
+- Three.js uniform types reference — https://threejs.org/manual/en/uniform-types.html (HIGH confidence — official manual)
+- GLSL ES 3.0 loop control flow — https://www.khronos.org/registry/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf (HIGH confidence — Khronos spec)
+- NVIDIA GPU Gems 3 Ch.6: GPU-Generated Procedural Wind Animations — https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-6-gpu-generated-procedural-wind-animations-trees (MEDIUM confidence — patterns applicable, no multi-source specifics)
+- Existing codebase: `src/components/ClothMesh.tsx` (05-01 GPU shader migration), `.planning/phases/05-turbulent-wind-physics/05-01-SUMMARY.md`, `.planning/research/PITFALLS.md` — read directly (HIGH confidence)
+
+---
+
+---
+
+## V1.1 CONTENT (Fabric Realism Milestone) — Retained Below
+
 **Domain:** Browser-based 3D cloth material editor — fabric realism milestone (v1.1)
 **Researched:** 2026-03-22
 **Confidence:** HIGH (existing codebase read directly; all libraries verified via official sources)
@@ -13,7 +466,7 @@ The existing architecture is well-understood from source inspection. These facts
 | Component | Current State | Integration Touch Points |
 |-----------|--------------|--------------------------|
 | `App.tsx` | Owns all state as 19 flat `useState` calls; writes URL on every change (400ms debounce) | Add fabricType + 3 physics params as new state; extend URL codec |
-| `ClothMesh.tsx` | CPU loop in `useFrame`; wind formula: `Math.sin(sample * frequency + t) * amplitude` | The sine formula line is the surgical replacement point for noise-based turbulence |
+| `ClothMesh.tsx` | GPU shader displacement via `onBeforeCompile`; wind formula: `sin(windProj * uFrequency + t) * uAmplitude + fBM turbulence` | The uniform injection and displacement GLSL are the surgical points for v1.1 physics |
 | `useWeaveTexture.ts` | Returns `DataTexture` via `useMemo`; sine warp+weft normal map | Extended with per-fabric cases; velvet needs noise-based normal generation |
 | `urlCodec.ts` | Binary float32 base64url; version byte at offset 0; currently v1, 19 floats | Increment version byte to v2; append 4 new float slots |
 | `Scene.tsx` | Wires geometryRef + material to ClothMesh; sets up HDRI environment | Receives new props; passes fabricType + physics params through |
@@ -54,7 +507,6 @@ The existing architecture is well-understood from source inspection. These facts
 
 ┌─────────────────────────────────────────────────────────────────────┐
 │                  New Pure Modules (no React)                          │
-│  src/physics/windNoise.ts    — simplex-noise 3D sampler               │
 │  src/presets/fabricPresets.ts — typed preset definitions              │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -66,9 +518,8 @@ The existing architecture is well-understood from source inspection. These facts
 | `App.tsx` | State owner; URL encode/decode; preset handlers | MODIFIED — add fabricType + 3 physics params |
 | `ControlPanel.tsx` | All user controls; fabric preset picker | MODIFIED — new fabric section |
 | `Scene.tsx` | R3F scene graph; props pass-through | MODIFIED — new props forwarded |
-| `ClothMesh.tsx` | CPU vertex loop; material assignment | MODIFIED — wind formula + physics + material switch |
+| `ClothMesh.tsx` | GPU shader displacement; material assignment | MODIFIED — physics + material switch |
 | `useWeaveTexture.ts` | Per-fabric normal map DataTexture | MODIFIED — add velvet + refine silk case |
-| `windNoise.ts` | Noise sampler returning turbulent force scalar | NEW |
 | `fabricPresets.ts` | Typed definitions: physics + shader params per fabric | NEW |
 | `urlCodec.ts` | Binary encode/decode of all serializable params | MODIFIED — v2 format |
 
@@ -84,10 +535,9 @@ src/
 │   └── Scene.tsx            # MODIFIED
 ├── hooks/
 │   └── useWeaveTexture.ts   # MODIFIED — add velvet case
-├── physics/
-│   └── windNoise.ts         # NEW — simplex-noise 3D sampler, pure function
 ├── presets/
-│   └── fabricPresets.ts     # NEW — FabricType + FABRIC_PRESETS constant
+│   ├── fabricPresets.ts     # NEW — FabricType + FABRIC_PRESETS constant
+│   └── windPresets.ts       # NEW (v1.2) — WindPreset + WIND_PRESETS constant
 ├── utils/
 │   └── urlCodec.ts          # MODIFIED — v2 codec
 └── App.tsx                  # MODIFIED
@@ -95,371 +545,122 @@ src/
 
 ### Structure Rationale
 
-- **physics/**: Isolates noise math from React; pure functions are easy to unit test in isolation from the render loop
-- **presets/**: Single source of truth for all per-fabric defaults; both App.tsx (handler) and ControlPanel.tsx (UI display) import from here — no duplication
+- **presets/**: Single source of truth for all preset definitions; both App.tsx (handler) and ControlPanel.tsx (UI display) import from here — no duplication
 - **hooks/**: Keeps texture generation out of ClothMesh; `useMemo` re-runs only when fabricType or texture params change
 
 ---
 
 ## Architectural Patterns
 
-### Pattern 1: Surgical Replacement of the Wind Formula
+### Pattern 1: Surgical Replacement Inside Exported GLSL String Constants
 
-**What:** The existing sine wave in `ClothMesh.tsx` occupies one line. Replace it with a noise-sampled value while keeping everything else (left-edge pinning, crease, normal recompute) unchanged.
+**What:** The displacement and uniform GLSL exist as exported string constants (`CLOTH_UNIFORMS_GLSL`, `CLOTH_DISPLACEMENT_GLSL`). Modifications to wind behavior are made by editing these strings. Tests import the strings directly for assertion without running WebGL.
 
-**When to use:** There is exactly one formula call to swap; no restructuring of the loop is needed.
+**When to use:** Any time the shader must be extended — new uniforms, changed formula, new noise function. The pattern is already established; follow it.
 
-**Trade-offs:** Simplest possible change. Simplex-noise adds ~2KB to the bundle (negligible) and slightly more CPU cost per vertex per frame. At 961 vertices (31x31 grid) and simplex-noise.js rated at ~72M calls/second, total cost is under 0.1ms per frame — well within budget.
+**Trade-offs:** Concatenated GLSL strings are harder to syntax-check than .glsl files. Accepted tradeoff for the existing codebase — changing to .glsl files with vite-plugin-glsl is a future enhancement.
 
-**Implementation shape:**
+### Pattern 2: Typed Preset Object
 
-```typescript
-// src/physics/windNoise.ts — pure module, no React
-import { createNoise3D } from 'simplex-noise'
+**What:** A single constant object per preset type containing all parameter defaults. When a preset is selected, App.tsx dispatches all values simultaneously.
 
-// Create once at module load; deterministic per session
-const noise3D = createNoise3D()
+**When to use:** Multiple params need to change atomically when the user picks a preset type. Applies equally to fabric presets (v1.1) and wind presets (v1.2).
 
-export function turbulentWind(
-  x: number,
-  y: number,
-  time: number,
-  spatialScale: number,   // repurposes "frequency" slider: controls gust size
-  timeScale: number,      // repurposes "flutterSpeed" slider: controls gust rate
-): number {
-  // Two-octave layering: base gust + high-frequency flutter
-  const base   = noise3D(x * spatialScale, y * spatialScale, time * timeScale)
-  const detail = noise3D(x * spatialScale * 2.7, y * spatialScale * 2.7, time * timeScale * 1.8) * 0.4
-  return base + detail
-}
-```
+**Trade-offs:** Keeps the flat state model intact (no refactoring needed). The preset object is the only coupling point between UI and values.
 
-In `ClothMesh.tsx`, replace:
-```typescript
-const wave = Math.sin(sample * frequency + t) * amplitude
-```
-with:
-```typescript
-const wave = turbulentWind(rx, ry, t, frequency, flutterSpeed) * amplitude
-```
+### Pattern 3: Physics Props Mapped to Wave-Model Knobs
 
-The `frequency` param is repurposed as spatial scale; `flutterSpeed` as time scale. Existing slider ranges and URL encoding are unchanged. No new state required.
-
-### Pattern 2: Typed Fabric Preset Object
-
-**What:** A single constant object per fabric type containing all physics and shader defaults. When a preset is selected, App.tsx dispatches all values simultaneously — same pattern as existing `handleWeavePresetChange`.
-
-**When to use:** Multiple sliders need to change atomically when the user picks a fabric type.
-
-**Trade-offs:** Keeps the flat state model intact (no refactoring needed). The preset object is the only coupling point between UI and values. Adding a new fabric type means adding one entry to the constant.
-
-**Implementation shape:**
-
-```typescript
-// src/presets/fabricPresets.ts
-export type FabricType = 'silk' | 'denim' | 'canvas' | 'velvet'
-
-export interface FabricPreset {
-  // Physics — map to wave-model amplitude/gravity/rolloff knobs in ClothMesh
-  stiffness: number    // 0.0–1.0: wave amplitude falloff from pinned edge
-  weight: number       // 0.0–1.0: gravity Z-sag on free vertices
-  damping: number      // 0.0–1.0: per-vertex amplitude roll-off toward free edge
-  // Material
-  roughness: number
-  sheen: number
-  sheenRoughness: number
-  // Texture generation (passed to useWeaveTexture)
-  weaveScale: number
-  weaveDepth: number
-  weaveAngle: number
-}
-
-export const FABRIC_PRESETS: Record<FabricType, FabricPreset> = {
-  silk:   { stiffness: 0.3, weight: 0.2, damping: 0.95, roughness: 0.1, sheen: 0.9, sheenRoughness: 0.1, weaveScale: 2,  weaveDepth: 0.08, weaveAngle: 45 },
-  denim:  { stiffness: 0.8, weight: 0.7, damping: 0.88, roughness: 0.8, sheen: 0.0, sheenRoughness: 0.5, weaveScale: 8,  weaveDepth: 0.45, weaveAngle: 30 },
-  canvas: { stiffness: 0.9, weight: 0.8, damping: 0.85, roughness: 0.9, sheen: 0.0, sheenRoughness: 0.8, weaveScale: 12, weaveDepth: 0.70, weaveAngle: 0  },
-  velvet: { stiffness: 0.5, weight: 0.6, damping: 0.91, roughness: 0.3, sheen: 0.8, sheenRoughness: 0.5, weaveScale: 4,  weaveDepth: 0.20, weaveAngle: 0  },
-}
-```
-
-`velvet` is a new type. The existing `weavePreset` enum (`silk | denim | canvas`) is superseded by `fabricType` (`FabricType`). Both are stored in the URL codec during transition for backwards compatibility.
-
-### Pattern 3: Physics Props Mapped to Wave-Model Knobs (No Constraint Rewrite)
-
-**What:** The CPU loop in `ClothMesh.tsx` is a procedural wave displacement model, not a true particle sim. "Stiffness", "weight", and "damping" are mapped to wave-model behaviors that produce per-fabric differences without adding constraint solvers.
+**What:** For fabric physics (v1.1), stiffness/weight/damping map to wave-model behaviors rather than constraint physics. Not physically rigorous, but visually distinct per fabric type.
 
 **When to use:** When the physics model is wave-based and a full Verlet constraint rewrite is out of scope.
 
-**Trade-offs:** Not physically rigorous stiffness — but produces visually believable per-fabric differences. Silk flows differently from canvas without a simulation rewrite. The values are art-directed, not derived from material science.
+### Pattern 4: Per-Fabric Shader Realism via MeshPhysicalMaterial
 
-**Mapping:**
-
-```
-stiffness  → wave amplitude scales linearly from pinned edge to free edge
-             high stiffness = smaller amplitude near pinned edge (stiff cloth)
-             low stiffness  = wave travels freely from edge to edge
-
-weight     → constant Z-offset applied to free (non-pinned) vertices
-             creates a gravity sag; heavier fabrics droop more
-
-damping    → amplitude multiplier that increases from pinned to free edge
-             high damping = free edge vibrates less (heavy/stiff)
-             low damping  = free edge flutters more (light/silky)
-```
-
-In `ClothMesh.tsx`, the existing loop gains three additional per-vertex terms using `rx` (X position) to compute edge distance for gradient application.
-
-### Pattern 4: Per-Fabric Shader Realism via MeshPhysicalMaterial + Texture Variation
-
-**What:** Velvet and silk visual character can be achieved with `MeshPhysicalMaterial` properties (`sheen`, `sheenRoughness`, `roughness`) combined with fabric-specific normal maps — without custom GLSL for MVP. A custom GLSL path (via `three-custom-shader-material`) is available as a progressive enhancement for velvet nap direction response if the preset defaults feel insufficient.
-
-**When to use:** Start with `MeshPhysicalMaterial` properties for all four types. Add CSM GLSL only if velvet or silk need effects that PBR properties alone cannot produce (e.g., view-angle-dependent nap brightening).
-
-**Trade-offs:** MeshPhysicalMaterial path is zero new dependencies and no GLSL debugging. CSM adds ~12KB and GLSL iteration risk. Validate the MeshPhysicalMaterial approach first; CSM is a conditional upgrade.
-
-**Velvet normal map via `useWeaveTexture.ts`:** Replace sine weave with noise-based fiber perturbation:
-
-```typescript
-// In useWeaveTexture.ts, add velvet case in useMemo:
-// Instead of warp/weft sine, sample 2D simplex noise for randomized fiber direction
-// This creates a soft, directionally-ambiguous nap effect in the normal map
-const fiber = simpleNoise(u * scale, v * scale) // replace with simplex or Math.random()-seeded noise
-```
-
-**Conditional CSM upgrade for velvet (if needed):**
-
-```typescript
-// Fragment — velvet nap via Charlie-based sheen brightening at grazing angles
-// (Only add if MeshPhysicalMaterial.sheen alone is visually insufficient)
-float nap = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 3.0);
-csm_DiffuseColor.rgb = mix(csm_DiffuseColor.rgb, csm_DiffuseColor.rgb * 1.6, nap * uNapStrength);
-```
+**What:** Velvet and silk visual character achieved via `MeshPhysicalMaterial` properties (sheen, sheenRoughness, roughness, anisotropy) combined with fabric-specific normal maps. Custom GLSL via three-custom-shader-material is a conditional upgrade only if standard PBR proves insufficient.
 
 ---
 
 ## Data Flow
 
-### New Feature: Turbulent Wind
+### Wind Direction Drift (v1.2)
 
 ```
-User adjusts "Wind Strength" or "Flutter Speed" slider (existing sliders)
+User adjusts "Direction Spread" or "Shift Speed" slider
     ↓
-App.tsx setState (amplitude, flutterSpeed — existing params, no new state)
+App.tsx setState → useEffect syncs ref
     ↓
-ClothMesh.tsx receives updated props
+useFrame: drift angle computed per source, uWindDirs[i].set() called for each
     ↓
-useFrame loop: turbulentWind(rx, ry, t, frequency, flutterSpeed) * amplitude
+GPU receives updated uniform vec2 array each frame
     ↓
-pos.setZ(i, noiseValue)  →  pos.needsUpdate = true
+Vertex shader: weighted sum of sine projections over active sources
     ↓
-GPU receives updated vertex buffer → rendered frame
+Displaced vertices → flat-shaded dFdx/dFdy normals → rendered frame
 ```
 
-No new state fields. It is a pure formula swap within the existing loop.
-
-### New Feature: Fabric Preset Selection
+### URL Codec: v2 Extension (v1.1)
 
 ```
-User clicks fabric preset button (Silk / Denim / Canvas / Velvet)
-    ↓
-ControlPanel calls onFabricTypeChange(type)
-    ↓
-App.tsx handleFabricTypeChange:
-  setFabricType(type)
-  setStiffness(FABRIC_PRESETS[type].stiffness)
-  setWeight(FABRIC_PRESETS[type].weight)
-  setDamping(FABRIC_PRESETS[type].damping)
-  setRoughness(FABRIC_PRESETS[type].roughness)
-  setSheen(FABRIC_PRESETS[type].sheen)
-  setSheenRoughness(FABRIC_PRESETS[type].sheenRoughness)
-  setWeaveScale(FABRIC_PRESETS[type].weaveScale)   // already exists
-  setWeaveDepth(FABRIC_PRESETS[type].weaveDepth)   // already exists
-  setWeaveAngle(FABRIC_PRESETS[type].weaveAngle)   // already exists
-    ↓
-Debounced URL write fires 400ms later (existing mechanism)
-    ↓
-Scene → ClothMesh receives updated physics + material props
-    ↓
-useWeaveTexture re-runs useMemo (fabricType changed) → new DataTexture uploaded to GPU
-```
+Current v1: 1 version byte + 19 float32s = 77 bytes
+New v2:     1 version byte + 23 float32s = 93 bytes
 
-New state values: `fabricType` (FabricType enum), `stiffness`, `weight`, `damping`. The existing `weavePreset` state field is superseded by `fabricType`; they encode the same user intent. Consolidate to one field in the v2 URL codec, keeping `weavePreset` as a legacy decode fallback.
-
-### New Feature: Per-Fabric Shading (MeshPhysicalMaterial path)
-
-```
-App.tsx passes fabricType + roughness + sheen + sheenRoughness → Scene → ClothMesh
-    ↓
-useWeaveTexture(fabricType, weaveScale, weaveDepth, weaveAngle) returns DataTexture
-    ↓
-ClothMesh renders <meshPhysicalMaterial> with per-fabric roughness/sheen values
-    ↓
-GPU executes MeshPhysicalMaterial BRDF with fabric-specific inputs
-    ↓
-Rendered frame with fabric-specific visual character
-```
-
-### URL Codec: v2 Extension
-
-```
-Current v1: 1 version byte + 19 float32s = 77 bytes (~103 base64url chars)
-New v2:     1 version byte + 23 float32s = 93 bytes (~124 base64url chars)
-
-New float slots (appended at end, never reorder existing slots):
+New float slots (appended at end):
   [19] fabricType index (silk=0, denim=1, canvas=2, velvet=3)
-  [20] stiffness (0.0–1.0)
-  [21] weight (0.0–1.0)
-  [22] damping (0.0–1.0)
+  [20] stiffness (0.0-1.0)
+  [21] weight (0.0-1.0)
+  [22] damping (0.0-1.0)
 
-Backwards compatibility:
-  v1 URLs decode fine — floats[19-22] will be undefined
-  App.tsx hydrates with fabricType = 'canvas' and preset defaults
-  Existing weavePreset (float[13]) remains readable in v1/v2 decode
-  Version byte at offset 0 increments from 1 → 2
+Note: v1.2 wind params NOT in URL yet — deferred to URL Codec v2 phase
 ```
 
 ---
 
 ## Integration Points
 
-### New vs Modified: Explicit Summary
+### New vs Modified: Explicit Summary (v1.2 additions)
 
 | File | Change Type | What Changes |
 |------|------------|--------------|
-| `src/physics/windNoise.ts` | NEW | simplex-noise 3D sampler, two-octave turbulence, pure function |
-| `src/presets/fabricPresets.ts` | NEW | FabricType union type + FABRIC_PRESETS constant |
-| `src/components/ClothMesh.tsx` | MODIFIED | Wind formula swap; stiffness/weight/damping terms in loop; fabricType prop |
-| `src/components/ControlPanel.tsx` | MODIFIED | Fabric preset picker buttons; 3 new physics sliders |
-| `src/components/Scene.tsx` | MODIFIED | Props pass-through for fabricType + 3 physics params |
-| `src/App.tsx` | MODIFIED | 4 new useState; handleFabricTypeChange; URL encode dependencies array |
-| `src/utils/urlCodec.ts` | MODIFIED | v2 format (append 4 floats); backwards-compat v1 decode |
-| `src/hooks/useWeaveTexture.ts` | MODIFIED | fabricType param added; velvet noise-based normal map case |
-
-### Internal Module Boundaries
-
-| Boundary | Communication | Notes |
-|----------|---------------|-------|
-| `App.tsx` ↔ `ControlPanel.tsx` | Props + callbacks (existing pattern) | Add 4 new prop pairs |
-| `App.tsx` ↔ `Scene.tsx` | Props (existing pattern) | Add fabricType + 3 physics props |
-| `Scene.tsx` ↔ `ClothMesh.tsx` | Props (existing pattern) | Pass through new props |
-| `ClothMesh.tsx` ↔ `windNoise.ts` | Direct import, pure function call | No React coupling; testable in isolation |
-| `App.tsx` ↔ `fabricPresets.ts` | Direct import, constant lookup | Preset handler uses FABRIC_PRESETS |
-| `ControlPanel.tsx` ↔ `fabricPresets.ts` | Direct import for FabricType keys | UI renders buttons from Object.keys(FABRIC_PRESETS) |
-| `ClothMesh.tsx` ↔ `useWeaveTexture.ts` | Hook call (existing pattern) | Now receives fabricType as additional arg |
-
----
-
-## Build Order
-
-Dependencies drive this order. Each step is independently testable before moving to the next.
-
-### Step 1: Wind Turbulence (no new state, isolated change)
-
-1. Install `simplex-noise` package
-2. Create `src/physics/windNoise.ts` with `turbulentWind()` function
-3. Write unit tests for `turbulentWind` (deterministic with a seeded noise instance)
-4. Modify `ClothMesh.tsx`: import and call `turbulentWind`, remove sine formula
-5. Visual validation: cloth moves naturally without visible sine-wave periodicity
-
-**Why first:** Zero new state. Zero URL changes. Zero UI changes. If it breaks, the blast radius is one formula line. Delivers immediate visual win — turbulent motion is the headline feature.
-
-### Step 2: Fabric Preset Data + Physics State
-
-1. Create `src/presets/fabricPresets.ts` with `FabricType`, `FabricPreset`, `FABRIC_PRESETS`
-2. Add `fabricType`, `stiffness`, `weight`, `damping` to `App.tsx` state
-3. Add `handleFabricTypeChange` handler in `App.tsx` (same pattern as existing `handleWeavePresetChange`)
-4. Integrate `stiffness`, `weight`, `damping` into `ClothMesh.tsx` loop
-5. Wire props through `Scene.tsx`
-6. Add fabric preset picker + 3 sliders to `ControlPanel.tsx`
-
-**Why second:** Physics params must exist in state before URL codec can encode them. UI can be minimal at this stage — buttons exist, visual distinction between fabrics is rough until step 3.
-
-### Step 3: Per-Fabric Shader + Texture Realism
-
-1. Extend `useWeaveTexture.ts` with `fabricType` parameter; add velvet case (noise-based normal map)
-2. Wire `fabricType` into `ClothMesh.tsx` so it passes to the hook
-3. Tune `FABRIC_PRESETS` roughness/sheen/sheenRoughness values through visual review
-4. If velvet nap or silk shimmer are visually insufficient with MeshPhysicalMaterial alone:
-   - Install `three-custom-shader-material`
-   - Create optional CSM wrapper in ClothMesh for silk/velvet only
-
-**Why third:** Depends on `fabricType` state from step 2. CSM path is the highest-risk change (new library, GLSL debugging); placing it last means steps 1-2 are validated before adding that complexity.
-
-### Step 4: URL Codec v2 + Backwards Compatibility
-
-1. Extend `urlCodec.ts` to v2 (append 4 floats, increment version byte)
-2. Update `encode()` to write new floats at positions 19-22
-3. Update `decode()` to read new floats with graceful fallback for v1 URLs
-4. Update `App.tsx` URL hydration to set new state from decoded values
-5. Update the debounce effect dependency array to include new state vars
-6. Test: load an existing v1 URL — should decode cleanly with canvas defaults for new params
-
-**Why last:** Codec changes affect all shared URLs. Do this after all new params are stable in state. Backwards compat means no existing links break.
+| `src/presets/windPresets.ts` | NEW | WindPreset type + WIND_PRESETS constant (calm/crosswind/storm) |
+| `src/components/ClothMesh.tsx` | MODIFIED | CLOTH_UNIFORMS_GLSL: uWindDir → array uniforms. CLOTH_DISPLACEMENT_GLSL: for-loop summation. New props/refs. useFrame drift loop. |
+| `src/components/ControlPanel.tsx` | MODIFIED | Wind section: 3 new sliders + 3 preset buttons |
+| `src/components/Scene.tsx` | MODIFIED | Pass-through for 4 new wind params |
+| `src/App.tsx` | MODIFIED | 5 new useState; handleWindPresetChange |
+| `src/utils/urlCodec.ts` | NOT CHANGED in v1.2 | Wind params deferred to URL Codec v2 phase |
 
 ---
 
 ## Anti-Patterns
 
-### Anti-Pattern 1: Introducing a Global State Store for New Params
+### Anti-Pattern 1: Introducing a Global State Store
 
 **What people do:** Add Zustand/Jotai/Context because "there are a lot of params now."
+**Why it's wrong:** Flat `useState` in `App.tsx` works cleanly at this param count. A store adds indirection and makes the URL codec sync harder.
+**Do this instead:** Continue flat `useState`. If unmanageable, use `useReducer` with a typed state object — but that is a refactor milestone, not this one.
 
-**Why it's wrong:** Flat `useState` in `App.tsx` works cleanly for 23 params (up from 19). A store adds indirection and makes the URL codec sync harder. The debounced effect works as-is with the flat model.
+### Anti-Pattern 2: Adding `useMemo` Dependencies for Shader Params
 
-**Do this instead:** Continue flat `useState` in `App.tsx`. If the list becomes truly unmanageable, use `useReducer` with a single typed state object — but that is a refactor milestone, not this one.
+**What people do:** Add `windSourceCount` or any new wind param to the `useMemo` deps array.
+**Why it's wrong:** Triggers a complete shader recompile on every preset change or slider drag.
+**Do this instead:** Keep `useMemo([], [])` empty. All dynamic values flow through uniform writes in `useFrame`.
 
-### Anti-Pattern 2: Using CSM for All Four Fabric Types
+### Anti-Pattern 3: Reordering URL Codec Float Slots
 
-**What people do:** Standardize on `three-custom-shader-material` for all materials for consistency.
-
-**Why it's wrong:** Denim and canvas need only a different normal map texture, which plain `meshPhysicalMaterial` handles perfectly. Adding CSM overhead (shader compilation, uniform tracking, extra dep) for no visual gain wastes build complexity and debugging time.
-
-**Do this instead:** Use plain `meshPhysicalMaterial` JSX for denim and canvas. Upgrade to CSM only for silk/velvet if MeshPhysicalMaterial properties are provably insufficient.
-
-### Anti-Pattern 3: Full Verlet Constraint Rewrite for "Stiffness" and "Damping"
-
-**What people do:** Interpret `stiffness` as requiring proper inter-particle spring constraints with multiple solver iterations per frame.
-
-**Why it's wrong:** The existing wave-displacement model is procedural animation, not a particle sim. Adding real constraints requires position/velocity buffers, a constraint graph, and multi-iteration solvers at 60fps on ~960 vertices. This is a complete rewrite with new instability failure modes.
-
-**Do this instead:** Map stiffness/weight/damping to wave model parameters (amplitude gradient from pinned edge, gravity sag, edge roll-off). Users get visually distinct fabric behavior per type without the simulation complexity or rewrite risk.
-
-### Anti-Pattern 4: Reordering URL Codec Float Slots
-
-**What people do:** Clean up the float layout when extending the codec — swapping positions for "logical" ordering.
-
-**Why it's wrong:** Users have existing shared URLs (v1 format). Changing float positions makes all old links decode garbage values into wrong parameters.
-
-**Do this instead:** Only append new floats at positions 19+. Never reorder existing slots. The version byte handles forward evolution. Old URLs decode with `floats[19-22]` returning undefined; App.tsx uses fabric defaults as fallback.
-
----
-
-## Scaling Considerations
-
-This is a single-user browser tool with no backend. "Scale" means frame rate and bundle size.
-
-| Concern | Current (31x31 = 961 vertices) | If geometry grows to 64x64 (4096 vertices) |
-|---------|-------------------------------|---------------------------------------------|
-| Wind noise CPU cost | ~0.1ms/frame — negligible | ~0.4ms/frame — still fine; profile before optimizing |
-| useWeaveTexture | 256x256 DataTexture, generated once per change | Same — texture size is independent of mesh resolution |
-| URL length | ~124 base64url chars (v2) | Same — URL is param count, not geometry count |
-| Bundle size impact | +2KB (simplex-noise) | Same |
-| CSM if added | +12KB, one extra shader compile per material type | Same |
-
-If noise CPU cost ever becomes a concern, move `turbulentWind` output to a GPU uniform array (pre-computed on CPU, uploaded as a 1D texture) — but this is premature for current mesh sizes.
+**What people do:** Clean up the float layout when extending — swapping positions for "logical" ordering.
+**Why it's wrong:** Existing shared v1 URLs decode garbage values.
+**Do this instead:** Only append new floats at positions 19+. Never reorder existing slots.
 
 ---
 
 ## Sources
 
-- simplex-noise.js v4.0.3 API — https://github.com/jwagner/simplex-noise.js (HIGH confidence — official source, verified)
-- THREE-CustomShaderMaterial csm_ variables — https://github.com/FarazzShaikh/THREE-CustomShaderMaterial (HIGH confidence — official source, verified)
-- Charlie distribution for cloth shading — https://knarkowicz.wordpress.com/2018/01/04/cloth-shading/ (MEDIUM confidence — well-cited graphics blog)
-- Three.js + Cannon.js cloth wind pattern using noise3D(row, col, time) — https://tympanus.net/codrops/2020/02/11/how-to-create-a-physics-based-3d-cloth-with-cannon-js-and-three-js/ (MEDIUM confidence)
-- KHR_materials_sheen (sheen parameter spec) — https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md (HIGH confidence — Khronos official)
-- Existing codebase — App.tsx, ClothMesh.tsx, urlCodec.ts, useWeaveTexture.ts read directly (HIGH confidence)
+- Three.js uniform types manual — https://threejs.org/manual/en/uniform-types.html (HIGH confidence — official)
+- Three.js forum: vector array uniforms — https://discourse.threejs.org/t/passing-in-array-of-vectors-as-a-uniform/14007 (HIGH confidence — confirmed against docs)
+- THREE-CustomShaderMaterial — https://github.com/FarazzShaikh/THREE-CustomShaderMaterial (HIGH confidence — official)
+- KHR_materials_sheen spec — https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md (HIGH confidence — Khronos)
+- Existing codebase: ClothMesh.tsx, App.tsx, urlCodec.ts, Scene.tsx, useWeaveTexture.ts, 05-01-SUMMARY.md (HIGH confidence — read directly)
 
 ---
 
-*Architecture research for: 3D cloth material editor — fabric realism milestone (v1.1)*
+*Architecture research for: 3D cloth material editor — multi-directional wind milestone (v1.2), extending v1.1 fabric realism*
 *Researched: 2026-03-22*

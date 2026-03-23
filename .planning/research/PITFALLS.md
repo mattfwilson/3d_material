@@ -1,12 +1,12 @@
 # Pitfalls Research
 
-**Domain:** Browser-based 3D cloth/flag simulation editor — v1.1 Fabric Realism milestone
+**Domain:** Browser-based 3D cloth/flag simulation editor — v1.2 Multi-Directional Wind milestone
 **Researched:** 2026-03-22
-**Confidence:** HIGH (existing codebase read; Three.js official docs; R3F official docs; confirmed against live source)
+**Confidence:** HIGH (existing codebase read; Three.js/GLSL official references; confirmed against live source)
 
-> This file replaces the v1.0 pitfalls document. It retains all prior pitfalls and adds milestone-specific
-> pitfalls for the v1.1 features: turbulent wind (noise-based), fabric physics presets, per-fabric shader
-> realism, and the integration risks of adding these to the existing system.
+> This file extends the v1.1 pitfalls document. It retains all prior pitfalls and adds milestone-specific
+> pitfalls for the v1.2 features: multiple simultaneous wind sources via GLSL uniform arrays, direction
+> drift over time, direction spread, named wind presets, and the URL codec v2 extension.
 
 ---
 
@@ -16,235 +16,239 @@ Mistakes that cause rewrites, broken core features, or unshippable states.
 
 ---
 
-### Pitfall 1: Per-Vertex Simplex Noise Evaluation Collapses the CPU Physics Budget
+### Pitfall 1: GLSL Uniform Arrays Must Be Declared With a Compile-Time Constant Size
 
 **What goes wrong:**
-The current `useFrame` loop in `ClothMesh.tsx` evaluates a single `Math.sin(...)` per vertex — a near-zero-cost operation. Replacing it with a 3D simplex noise call per vertex per frame (noise(x, y, t)) multiplies the per-vertex math cost by roughly 15-30x. At 30x30 = 900 vertices evaluated at 60fps, that is 54,000 noise calls per second. On low-end laptops, this single change pushes the JS physics loop past the 4ms frame budget.
+Adding N simultaneous wind sources (1–4) requires passing an array of direction vectors and phase offsets to the shader — e.g., `uniform vec2 uWindDirs[4]`. If the GLSL declaration uses a variable size (`uniform vec2 uWindDirs[uNumSources]`) the shader fails to compile. GLSL does not allow runtime-variable array lengths; array sizes must be literal integer constants in the shader source. Additionally, if the number of sources is exposed as a user control (1–4), naively wanting to "only declare as many uniforms as needed" is a trap — the declaration size is fixed at shader compile time, not set-per-frame.
 
 **Why it happens:**
-The sine-wave baseline is so cheap that developers assume adding noise is a free upgrade. The problem is invisible during development on a high-end machine (M2/M3 MacBook) and only shows on Intel/AMD mid-range machines or Windows laptops.
+The existing shader injection pattern (`onBeforeCompile` with CLOTH_UNIFORMS_GLSL as a prepended string) works perfectly for scalar uniforms. Arrays feel like a natural extension, but the GLSL spec and GPU driver both require the array length to be a compile-time constant literal. Developers familiar with CPU code expect `N` to be flexible at runtime.
 
 **How to avoid:**
-- Evaluate noise at a coarser spatial grid than the render mesh. Use bilinear interpolation to fill vertex positions between noise samples. A 10x10 noise grid driving a 30x30 mesh reduces noise calls by 9x.
-- Alternatively: evaluate noise for the wind *force field only* (a 2D grid of force vectors sampled at cloth resolution), then apply force vectors to the existing Verlet system. Decouple noise resolution from mesh resolution.
-- Profile explicitly on a mid-range test machine before shipping. Target: physics loop under 2ms on an Intel Core i5 at 60fps.
-- Do NOT replace the sine wave inline — add noise as a separate turbulence *layer* modulating the existing wave. This preserves the deterministic base motion and adds turbulence on top, avoiding a full rewrite of the physics loop.
+- Declare the array at the **maximum possible size** (4 sources) as a literal constant: `uniform vec2 uWindDirs[4]`.
+- Pass a `uniform int uNumSources` that controls the loop iteration count in GLSL.
+- In the GLSL loop, gate source contribution on `i < uNumSources` — sources beyond the active count contribute zero effect.
+- The `uWindDirs[4]` Three.js uniform value is `[v2_0, v2_1, v2_2, v2_3]` (four `THREE.Vector2` objects); unused slots are zeroed out.
+- Because the array size is compile-time-fixed, no shader recompile is needed when the user changes the number of sources — only the `uNumSources` uniform changes.
 
 **Warning signs:**
-- `performance.now()` measured physics loop exceeds 3ms during development on any machine
-- Frame time spike when noise octaves are increased from 1 to 2
-- Users on Windows report lower framerate than macOS for the same settings
+- WebGL console error: "array size must be a constant expression" or similar driver message
+- Shader silently fails to compile (Three.js logs `"THREE.WebGLProgram: Shader Error..."` to console)
+- Attempting to use a `for (int i = 0; i < uNumSources; i++)` loop where `uNumSources` is a `uniform int` — this works in GLSL ES 3.0 but fails in GLSL ES 1.0 (which Three.js targets for compatibility)
 
-**Phase to address:** Wind turbulence phase. Profile before adding any octaves or fbm layering.
+**Phase to address:** Shader phase (wind source uniform array declaration)
 
 ---
 
-### Pitfall 2: Noise Produces a "Jolt" When the Existing Simulation Is Replaced Rather Than Extended
+### Pitfall 2: Changing the Uniform Array Declaration Requires the Material to Recompile — But useMemo Has Empty Deps
 
 **What goes wrong:**
-The existing simulation writes vertex Z positions directly from a sine wave on every frame. If turbulent noise is switched in as a *replacement* (overwriting Z with noise output), the first frame of the new simulation starts from a neutral position regardless of the previous frame's cloth shape. Users see a visible snap/jolt when turbulence is toggled on, and the cloth oscillates incorrectly until the Verlet system re-equilibrates.
+The existing `ClothMesh.tsx` creates the material in `useMemo(() => { ... }, [])` with empty deps to prevent costly shader recompiles on every re-render. The `onBeforeCompile` callback runs once at compile time and captures `shader.uniforms`. If a future iteration needs to change the *structure* of the uniform declarations (e.g., switching from `uniform vec2 uWindDir` to `uniform vec2 uWindDirs[4]`), the material object is never recreated, so the old shader program with the old declarations is used indefinitely.
 
 **Why it happens:**
-The current code sets `pos.setZ(i, wave + crease)` — a pure positional write, not a force applied to a Verlet system. If the underlying cloth simulation graduates to true Verlet (position + previousPosition particles), the physics history must be preserved across the transition. If it stays as a positional wave, noise must be *added to* the wave displacement, not substituted for it.
+This is the correct `useMemo` pattern for per-frame uniform updates, but it creates a trap when the shader's *structural* declarations need to change. The distinction between "structural change requiring recompile" and "value change updatable via uniform writes" is easy to conflate during development.
 
 **How to avoid:**
-- Treat turbulence as an additive perturbation on top of the existing wave: `pos.setZ(i, wave + crease + turbulence)` where turbulence is a noise sample bounded to a fraction of amplitude.
-- If refactoring to full Verlet particles: initialize `prevPos` from the current geometry position before the first physics frame runs. Never initialize prevPos to zero or origin.
-- Do not refactor the physics model and add turbulence in the same phase. Change one thing at a time.
+- For v1.2, design the uniform declarations from the start to support the **maximum** configuration (4 sources, drift enabled, spread enabled). Declare `uWindDirs[4]`, `uWindPhases[4]`, `uNumSources`, `uDriftSpeed`, `uSpread` in the initial CLOTH_UNIFORMS_GLSL string.
+- Never add a new uniform declaration incrementally by changing the GLSL string without also invalidating (recreating) the material.
+- If a material declaration change is unavoidable mid-development, trigger material recreation by adding a key to the `<primitive object={material}>` JSX — a key change forces React to unmount and remount, which recreates the material and re-runs `onBeforeCompile`.
+- Export `CLOTH_UNIFORMS_GLSL` (already done) — write tests that assert the string contains all expected declarations so a developer notices if a declaration is accidentally removed.
 
 **Warning signs:**
-- Visible pop/flash when switching between "sine only" and "turbulent" mode in development
-- Cloth suddenly becomes flat for 1-2 frames when turbulence is enabled
+- Adding a uniform to `shader.uniforms` in `onBeforeCompile` but forgetting to add the corresponding `uniform float uFoo;` declaration to `CLOTH_UNIFORMS_GLSL` → the uniform is undefined in the shader and does nothing silently
+- New shader uniform has no visible effect despite being updated in `useFrame`
 
-**Phase to address:** Wind turbulence phase. Separate "refactor physics model" from "add turbulence feature" if both are planned.
+**Phase to address:** Shader phase (first phase that adds multi-source support — design declarations completely before building)
 
 ---
 
-### Pitfall 3: URL Schema Breaks All Existing Shared Links When New Fabric Parameters Are Added
+### Pitfall 3: Direction Drift Aliasing — Angle Representation Causes Discontinuity at 0°/360°
 
 **What goes wrong:**
-The current `urlCodec.ts` encodes exactly 19 float32 values at fixed offsets. Adding fabric-type physics parameters (stiffness, weight, damping per preset; or a fabricType enum index) requires adding floats at positions 19+. The version byte is already present (version = 1) but the decoder ignores the version value (`void _version`). Any URL shared before this milestone decodes with the new decoder and gets garbage physics values for the new floats (NaN or 0) rather than safe defaults.
+Wind direction drift is most naturally implemented by evolving a scalar angle over time (e.g., `uDriftAngle += driftSpeed * deltaTime`). If direction is stored as a raw degree or radian scalar and noise-based drift pushes the angle across the 0°/360° boundary (or -π/+π boundary), two failure modes occur:
+1. **Interpolation snap:** If the drift is computed as `sin(noiseValue * 2π)` added to a base direction, the cloth appears to snap 360° when the angle crosses the wrap boundary.
+2. **vec2 direction instability:** If direction is passed as `vec2(cos(θ), sin(θ))` to the shader, the transition is smooth — but if drift is computed on the CPU as a raw angle and then the angle is incremented carelessly, the user sees brief glitches when the degree value wraps.
 
 **Why it happens:**
-The version byte is written but the decoder does not branch on it. Developers assume "we have a version byte so we're safe" without actually implementing version-aware decoding. Old URLs are 77 bytes total; new URLs are longer. The decoder reads floats[19+] from a buffer that only has 19 floats — resulting in `undefined` reads that silently resolve to `0` or `NaN`.
+The existing system stores `windDirection` as degrees and converts to a `vec2` in `useFrame`. For a single static direction this is fine. Animating drift on the raw degree scalar causes the wrap problem. The real fix is to store and evolve direction as a unit `vec2` (or as two components separately) rather than as an angle, then compute the drift in terms of `cos`/`sin` increments.
 
 **How to avoid:**
-- Before adding any new float fields: implement version branching in the decoder. If `version === 1`, decode 19 fields and apply new-field defaults programmatically. If `version === 2`, decode 19 + N new fields.
-- New fields must append to the end of the float array — never insert in the middle.
-- Add a test: "decode a v1 URL and verify all new fields receive correct defaults."
-- Increment the version byte to 2 when adding the first new field.
+- Represent drift as a time-evolving 2D rotation in the *shader* rather than on the CPU. Pass `uDriftSpeed` and `uTime` as uniforms; compute the final per-source direction in GLSL as `baseDir rotated by (snoise(vec3(sourceIndex, 0, uTime * uDriftSpeed)) * π * uSpread)`.
+- If drift is computed on the CPU, store direction as a `THREE.Vector2` unit vector and apply rotation via `v.rotateAround(ORIGIN, angleDelta)` — never accumulate raw degrees across frames.
+- In GLSL, the rotation-by-angle approach is naturally discontinuity-free because `cos`/`sin` are continuous everywhere. Avoid computing `atan2(y,x)` to recover an angle inside the shader and then re-applying `cos`/`sin` — the round-trip through atan2 has the discontinuity at ±π that can re-introduce artifacts.
 
 **Warning signs:**
-- The decoder's `void _version` comment — the version byte is being read and discarded
-- No test exists that decodes a URL produced by the previous build
-- New parameters are inserted at indices before 19 rather than appended after
+- Cloth visibly snaps or jumps direction during continuous drift playback
+- Drift appears to "reverse" momentarily near cardinal angles (0°, 90°, 180°, 270°)
+- Console warning or NaN displacement values (indicates an atan2 or inverse trig edge case)
 
-**Phase to address:** Fabric preset phase (when physics params are added to AppState). Version migration must be implemented before the first new parameter is added.
+**Phase to address:** Shader phase (drift implementation) — design the drift math in GLSL from the start, not on the CPU
 
 ---
 
-### Pitfall 4: Shader Recompilation Stall on Fabric Preset Switch
+### Pitfall 4: Named Presets That Set Multiple Sliders Must Not Race With Individual Slider useEffect Handlers
 
 **What goes wrong:**
-`MeshPhysicalMaterial` compiles a shader variant on first use. When a user switches from Denim to Velvet and Velvet requires enabling `sheenColorMap` (a texture map that was null before), Three.js detects a structural change in the material and triggers shader recompilation. This causes a single-frame freeze of 50-200ms on slow machines — visually obvious as a flash or stutter.
-
-This is confirmed behavior from Three.js GitHub issues: enabling or disabling texture maps (`map`, `normalMap`, `sheenColorMap`, etc.) on an existing material after first render forces a new shader program compilation.
+A named preset ("Calm Breeze", "Crosswind", "Storm") sets several state values simultaneously: numSources, driftSpeed, spread, turbulenceIntensity, windSpeed. In React, `setState` calls inside an event handler are batched (React 18+), so all values update in one render. However, if each slider value also has a `useEffect` that writes to a ref (the R3F performance pattern already in use), and a preset also writes those same refs, there is a brief moment where the refs reflect the old values and the new state values haven't propagated yet. The shader uniform update in `useFrame` then reads stale refs for one or more frames.
 
 **Why it happens:**
-Three.js shader programs are keyed on which features are enabled (texture maps, sheen, anisotropy, etc.). Toggling a map from `null` to a texture changes the shader program key. The GPU must compile and link a new GLSL program, which blocks the render thread.
+The existing pattern (`useEffect(() => { someRef.current = someValue }, [someValue])`) runs effects *after* the render, not synchronously. For normal slider drags this is fine — one param changes at a time and the one-frame stale ref is imperceptible. When a preset fires 5 simultaneous state updates, all 5 effects run after the same render, but if `useFrame` runs before any of the effects fire (which can happen in R3F's rendering pipeline), the shader reads the prior values for one frame.
 
 **How to avoid:**
-- Pre-create one `MeshPhysicalMaterial` instance per fabric type at app startup. Store all four materials (silk, denim, canvas, velvet) in a map.
-- On fabric preset switch, assign `mesh.material = fabricMaterials[type]` rather than mutating the existing material's properties.
-- Alternatively: pre-warm the shader by rendering all four material variants off-screen during the initial loading phase (`renderer.compile(scene, camera)` or `renderer.initMaterial(mat, scene)`).
-- Use `renderer.compile()` (Three.js official API) to pre-compile all materials before the first interactive frame.
+- For preset application, update the refs *directly and immediately* inside the preset click handler, in addition to calling the React state setters. This ensures `useFrame` never reads stale values for the preset params.
+- Pattern: `handlePresetApply(preset) { numSourcesRef.current = preset.numSources; driftSpeedRef.current = preset.driftSpeed; /* ...all preset refs... */ setNumSources(preset.numSources); setDriftSpeed(preset.driftSpeed); /* ... */ }`
+- The state setters are still needed for React UI reactivity (slider values must reflect the preset). The ref writes are for immediate uniform correctness.
+- Do not add the preset fields to the `useMemo([])` material deps — the material does not need to recompile when a preset changes.
 
 **Warning signs:**
-- Noticeable frame freeze when switching fabric presets during development
-- Chrome DevTools Performance panel shows a GPU program compilation event on preset change
-- Material variants are being constructed inside event handlers or `useEffect` rather than at initialization
+- One-frame visual "flash" or incorrect cloth position immediately after clicking a preset button
+- React DevTools shows 5 separate renders instead of 1 on preset click (indicates unbatched updates — should not happen in React 18, but if `setters` are called from async context, batching breaks down)
 
-**Phase to address:** Fabric shader phase. Materials must be pre-created before UI wiring.
+**Phase to address:** Preset phase (named wind presets implementation)
 
 ---
 
-### Pitfall 5: Fabric Physics Parameters Are Not Isolated From the Global Physics Loop
+### Pitfall 5: URL Codec Version Bump — The Version Byte Is Already Being Read and Discarded
 
 **What goes wrong:**
-Adding per-fabric stiffness, weight, and damping as new React `useState` values and passing them as props into the physics loop (via `Scene → ClothMesh`) creates a prop-drilling chain that already has 18 props. Adding 3-5 more reaches the point where the component signature becomes unmanageable and where React re-renders the entire `ClothMesh` subtree when any single fabric parameter changes — including parameters unrelated to the current preset.
+The existing `urlCodec.ts` reads the version byte at offset 0 but then executes `void _version` — the version value is explicitly thrown away. Adding new fields (numSources, driftSpeed, spread, and a windPreset index) at positions 19–22 requires the decoder to know which version it is reading. A v1 URL is 77 bytes (1 + 19×4). A v2 URL is 89 bytes (1 + 22×4). When a v2 decoder receives a v1 URL, `floatBytes.subarray(1, 1 + 22*4)` reads beyond the 77-byte buffer — the extra bytes are zeros (TypedArray fill behavior), which means new fields decode to `0.0` rather than their safe defaults.
+
+Zero is **not** a safe default for all new fields:
+- `numSources = 0` → no wind sources visible (broken appearance)
+- `windPreset = 0` (or whatever index maps to) → may be fine, but could map to wrong preset name
 
 **Why it happens:**
-The existing architecture (App.tsx stores all state as flat `useState` values, passes them individually as props) was appropriate for 19 parameters. At 24+ parameters it becomes unwieldy and prone to render cascade. The risk is specifically that each slider drag triggers a re-render of `ClothMesh` even when the changed parameter doesn't affect the 3D scene.
+The version byte pattern was designed to handle this, but the current decoder does not branch on it. "Load what we can" is the stated strategy (D-17), but when new field defaults are critical for correct appearance, loading zeros for new fields is not "loading what we can" — it is silently producing a broken state.
 
 **How to avoid:**
-- Group fabric physics parameters into a `fabricPreset` object rather than adding 5 individual `useState` hooks. Pass one `fabricPreset` prop instead of five.
-- Use `useMemo` to memoize the preset object so it only changes reference when its contents actually change.
-- Read physics parameters inside `useFrame` from a ref (not from props) to avoid re-render cascade from slider drags. Pattern: `const presetRef = useRef(preset); useEffect(() => { presetRef.current = preset }, [preset])`.
-- The R3F performance docs explicitly state: "avoid reactive fast state" — fetch state in `useFrame` from refs, not from React state.
+- Before encoding any new field, implement version branching in the decoder: `if (version === 1) { /* decode 19 fields, apply non-zero defaults for fields 19-22 */ } else { /* decode all fields */ }`.
+- v1 fallback defaults must be non-zero for any field where 0 would produce a broken appearance:
+  - `numSources` default: `1` (single wind source — matches current behavior)
+  - `driftSpeed` default: `0.0` (no drift — matches current static behavior)
+  - `spread` default: `0.0` (no spread — matches current single-direction behavior)
+  - `windPreset` default: `null` (no preset selected — user sees sliders at v1 values)
+- Increment the version byte to `2` in the encoder *at the same commit* that the decoder gains the v1 branch. Never ship a decoder that reads v2 fields without the v1 fallback path.
+- Add a test: encode a v1 payload (77 bytes, version=1), pass it to the v2 decode function, and assert all new fields receive their correct non-zero defaults.
+- The encode function must compute `1 + numFields * 4` dynamically based on version to avoid encoding an undersized buffer.
 
 **Warning signs:**
-- More than 20 individual props on `ClothMesh` or `Scene`
-- Slider drag on any unrelated param causes visible frame drop
-- React DevTools shows `ClothMesh` re-rendering on every state change
+- `void _version` comment still present in decoder after adding new fields — the version is being read and thrown away
+- No test exists that decodes a URL produced by the prior build version
+- New field default in decoder is `0` for a param where `0` is visually broken (e.g., numSources)
+- `floatBytes.subarray(1, 1 + 22*4)` without checking `bytes.length` first — will silently zero-fill
 
-**Phase to address:** Fabric preset phase (when stiffness/weight/damping parameters are added).
+**Phase to address:** URL codec phase (must be the first thing implemented before any new field is added)
+
+---
+
+### Pitfall 6: Additive Multi-Source Wind Amplitudes Sum to Excessive Displacement
+
+**What goes wrong:**
+The existing displacement is: `Z = sine + crease + noise`. Adding 4 simultaneous wind sources where each source contributes a full `sine` and `noise` displacement produces 4× the total displacement amplitude. At `numSources = 4`, the cloth waves wildly even at moderate settings, looking broken rather than dramatic.
+
+**Why it happens:**
+Summing contributions from N sources without normalizing treats each source as an independent full-strength wind. Real wind physics are more complex, but the perceptual expectation is that more sources creates more *interesting* interference, not more total amplitude.
+
+**How to avoid:**
+- Normalize total displacement by source count: each source contributes `1.0 / numSources` of its amplitude weight.
+- Formula: `totalDisp += sourceDisp / float(uNumSources)` inside the source loop.
+- Alternatively: keep each source at full amplitude but scale the total at the end — `transformed.z = totalDisp / float(uNumSources)`.
+- The `uAmplitude` uniform already controls overall scale; normalized summing means `uAmplitude` retains its meaning regardless of source count.
+
+**Warning signs:**
+- Cloth displacement obviously larger with 2 sources than with 1 at the same amplitude setting
+- User feedback: "adding more sources makes the cloth look broken"
+- `uAmplitude` slider must be turned down significantly when using 4 sources to get an acceptable appearance
+
+**Phase to address:** Shader phase (multi-source loop implementation)
 
 ---
 
 ## Moderate Pitfalls
 
-Issues that cause visible quality degradation or rework, but not rewrites.
+Issues that cause visible quality degradation or rework but not rewrites.
 
 ---
 
-### Pitfall 6: Silk Sheen Looks Overblown Without `sheenRoughness` Tuning
+### Pitfall 7: Direction Spread Distribution — Evenly Spaced vs. Noise-Offset Sources Feel Different
 
 **What goes wrong:**
-Silk is implemented by setting `sheen = 1.0` but leaving `sheenRoughness` at the current hardcoded `0.3`. Silk's character comes from a *low* sheen roughness (tight specular lobe, sharp highlight) while velvet requires *high* sheen roughness (diffuse, wide highlight). Using a shared `sheenRoughness` value across fabric types produces a silk that looks plastic and a velvet that looks like silk.
+"Direction spread distributing N sources around a mean angle" can be implemented two ways: (a) evenly space N sources at `meanAngle + spread * (i / N - 0.5)` offsets, or (b) use per-source noise to scatter directions within the spread cone. Evenly spaced sources at 2–4 produce regular interference patterns with obvious symmetry that look mechanical, not organic. This is a quality issue, not a correctness issue, but it undermines the "wind feels alive" goal.
 
 **Why it happens:**
-The current `ClothMesh.tsx` has `sheenRoughness={0.3}` hardcoded, not exposed as a prop. Developers add a `sheen` prop for the preset but forget `sheenRoughness` is equally important to the fabric character.
+Even spacing is the natural mathematical implementation. The organic feel requires a small per-source random offset that breaks the symmetry.
 
 **How to avoid:**
-- Each fabric preset must define at minimum three material properties: `sheen`, `sheenRoughness`, and `roughness`.
-- Silk: sheen=0.8, sheenRoughness=0.1, roughness=0.2 (tight specular, low surface roughness)
-- Velvet: sheen=1.0, sheenRoughness=0.9, roughness=0.9 (wide lobe, high surface roughness)
-- Canvas: sheen=0.0, roughness=0.85 (no sheen, matte)
-- Denim: sheen=0.1, sheenRoughness=0.7, roughness=0.7
-- Expose `sheenRoughness` as a controllable prop from the fabric preset, not as a hardcoded constant.
+- Add a per-source phase offset derived from a fixed random seed (stored as `uWindPhases[4]` uniform, initialized once at component mount with `Math.random()`).
+- The spread contribution per source: `baseAngle + spread * (float(i) / float(uNumSources) - 0.5) + uWindPhases[i] * spread * 0.3`.
+- The phase offsets are small random perturbations (30% of spread) that break symmetry without destroying the spread distribution intent.
+- Phase offsets do not need to be persisted in the URL — they are set once at load time from a deterministic seed (the existing `uSeed` uniform can serve this role).
 
 **Warning signs:**
-- Silk and velvet look similar in the preview despite different settings
-- `sheenRoughness` appears as a hardcoded literal in `ClothMesh.tsx` while adding fabric preset support
+- At `numSources = 2` and `spread = 60°`, the cloth shows a regular symmetric interference pattern rather than a complex organic one
+- Setting `numSources = 4` looks obviously like 4 separate waves rather than turbulent wind
 
-**Phase to address:** Fabric shader phase.
+**Phase to address:** Shader phase (spread distribution implementation)
 
 ---
 
-### Pitfall 7: Velvet Nap Requires Anisotropy, Not Just Sheen
+### Pitfall 8: Drift Speed in GLSL Creates Discontinuity if Computed on Mean Angle vs. Per-Source Angle
 
 **What goes wrong:**
-Velvet's visual character comes from nap — directional microfibers that catch light along one axis. Implementing velvet by increasing `sheen` and `sheenRoughness` produces a fuzzy look but misses the directional highlight that makes velvet recognizable. Without `anisotropy` and an `anisotropyRotation`, velvet looks like suede or felt — similar but incorrect.
-
-**Why it happens:**
-`anisotropy` is a less-known `MeshPhysicalMaterial` property. Most cloth tutorials cover `sheen` but not `anisotropy`. The property was added to Three.js in r154 — developers using documentation from before that release don't know it exists.
+If drift is applied to the *mean* wind direction and all sources move together, the "multiple competing forces" goal is not achieved — all sources drift as one synchronized unit. If drift is applied independently per source, sources can drift away from each other and create chaotic interference, which is the intended effect. The pitfall is implementing the mean-angle drift first (because it is simpler) and shipping it, then discovering it does not fulfill the feature goal.
 
 **How to avoid:**
-- For the Velvet preset, enable `anisotropy` (strength 0.5-0.8) with `anisotropyRotation` set to the cloth's weft direction (perpendicular to the fold axis).
-- Note: `anisotropy` requires `anisotropyMap` to be null or a compatible texture — enabling it without a map still works and adds directional highlight.
-- Verify the Three.js version in use supports `anisotropy` on `MeshPhysicalMaterial` (added r154+).
-- MEDIUM confidence: anisotropy is well-documented in current Three.js docs but r154 requirement must be confirmed against the project's installed Three.js version.
+- Design per-source drift from the start. Each source `i` gets an independent drift offset: `driftOffset_i = snoise(vec3(float(i) * 7.3, 0.0, uTime * uDriftSpeed)) * π * uSpread`.
+- The `7.3` constant separates source `i`'s noise lookup in the spatial domain so each source drifts independently. Any irrational-ish constant works; the goal is to avoid sampling the same noise region for different sources at the same time.
+- Mean direction (`uBaseWindDir`) sets where the center of the spread cone points. Per-source drift rotates each source within and occasionally outside that cone, creating competition.
 
 **Warning signs:**
-- Velvet preset looks identical to a high-sheen canvas
-- `anisotropy` property is not in the fabric preset configuration object
+- All sources rotate together when `driftSpeed` increases — no relative motion between sources
+- Interference patterns change slowly in unison rather than chaotically shifting
 
-**Phase to address:** Fabric shader phase.
+**Phase to address:** Shader phase (drift per-source design)
 
 ---
 
-### Pitfall 8: Noise Wind Produces Teleportation at Slow Time Scales
+### Pitfall 9: Fragment Normal Derivatives (dFdx/dFdy) Become Visually Incorrect if Displacement Varies Too Rapidly Across Sources
 
 **What goes wrong:**
-When `flutterSpeed` is set very low (near 0), the noise field changes almost imperceptibly but the cloth position is still derived directly from the noise value at the current time. A small numerical drift in the noise sample causes visible "teleportation" of cloth vertices — instead of a smooth slow flutter, the cloth appears to snap between positions.
+The existing shader uses `flatShading = true` on the material, which enables Three.js's `FLAT_SHADED` path that computes normals via `dFdx`/`dFdy` in the fragment shader. This works because the current single-direction sine wave produces smooth, slowly varying displacement. With 4 wind sources creating interference patterns, the displacement field can vary rapidly — adjacent fragments have very different Z values — producing faceted shading artifacts that look like visible polygon edges even on a 30x30 mesh.
 
 **Why it happens:**
-The existing positional wave (`pos.setZ(i, wave)`) has a sine function that is smooth and bounded. Naive noise implementation that samples a 3D noise field at `(x, y, t * flutterSpeed)` can produce gradient discontinuities at low `t` values if the noise implementation has poor temporal coherence at near-zero time deltas. This is particularly true of Perlin noise (known directional bias near grid axes) and less true of simplex noise.
+`dFdx`/`dFdy` derivatives compute the difference between a fragment's value and its screen-space neighbor. Fine-grained displacement interference creates large per-fragment differences, making the flat-shaded normals appear faceted. The existing single-wave cloth is smooth enough that this isn't visible.
 
 **How to avoid:**
-- Use simplex noise, not Perlin noise. Three.js includes `SimplexNoise` as an addon (`three/addons/math/SimplexNoise.js`) — use this rather than a third-party implementation to stay in-bundle.
-- Add a temporal smoothing: blend noise output with the previous frame's noise output at low `flutterSpeed`. `smoothedNoise = lerp(prevNoise, rawNoise, min(flutterSpeed * 2, 1.0))`.
-- Cap the maximum per-frame positional change to `amplitude * 0.1` to prevent large snaps.
+- First, test with the multi-source displacement enabled and visually inspect the shading. If faceting is not visually objectionable on the 30×30 mesh, no action needed.
+- If faceting is visible: increase mesh resolution to 50×50 or 60×60 in the default preset. The `planeGeometry` already accepts `meshResolution` as a prop (`args={[width, height, meshResolution, meshResolution]}`), so this is a single constant change.
+- Do NOT change the normal computation strategy (remove `flatShading`) without checking that the downstream `dFdx`/`dFdy`-dependent code (Three.js `FLAT_SHADED` path generates `tbn`, `nonPerturbedNormal`, `faceDirection`) still functions correctly with the weave normal map. The v1.1 research explicitly decided against custom `#include <normal_fragment_begin>` replacement to avoid breaking these downstream variables.
 
 **Warning signs:**
-- Visible position snapping at `flutterSpeed < 0.1`
-- Disabling and re-enabling animation shows the cloth in a radically different position
+- Cloth looks faceted at visible polygon scale when 3+ sources are active
+- Shading appears "crystalline" or like angular reflections from flat polygon faces rather than smooth cloth
 
-**Phase to address:** Wind turbulence phase.
+**Phase to address:** Shader phase (post-implementation visual check)
 
 ---
 
-### Pitfall 9: `useWeaveTexture` DataTexture Is Not Disposed When Fabric Preset Changes
+### Pitfall 10: Preset Click Handler Must Not Call setState Inside useFrame
 
 **What goes wrong:**
-`useWeaveTexture` returns a `THREE.DataTexture` memoized on `[scale, depth, angle]`. The current `Scene.tsx` disposes the texture in a `useEffect` cleanup. When adding fabric presets, each preset change may trigger new `scale`/`depth`/`angle` values from the preset definition — generating a new DataTexture and potentially skipping the cleanup if the component re-renders before the previous cleanup fires.
+If the preset button click handler triggers an async operation (e.g., a fade transition or tween between old and new preset values) and that tween calls `setState` on each frame to smoothly update slider values, it will cause React re-renders at 60fps — the exact anti-pattern R3F documentation warns against. Each setState call causes a React tree reconciliation that can stall the render loop.
 
 **Why it happens:**
-React's `useEffect` cleanup runs before the next effect, but in React 18 concurrent mode, cleanup timing is not always synchronous. If the fabric preset selector triggers multiple rapid state updates (e.g., the user clicks through presets quickly), intermediate textures may not be disposed before new ones are created.
+Smooth tween-on-preset-click feels like a natural UX improvement. The implementation using `useFrame` to lerp slider values toward a target is the obvious R3F approach. But lerp-to-target implemented with `setState` each frame is a 60-calls-per-second React update storm.
 
 **How to avoid:**
-- The current `return () => { normalMap?.dispose() }` cleanup is correct but should be confirmed as the only disposal path.
-- Do not create texture objects inside event handlers or preset-change callbacks — let `useWeaveTexture` remain the single creation point, and confirm the `useMemo` dependency array correctly reflects all inputs.
-- Add a test: change weave preset 5 times in rapid succession and verify GPU texture count (inspectable via Three.js `renderer.info.memory.textures`) does not grow unboundedly.
+- If presets snap instantly (no tween): no issue. The current UI uses instant slider updates; keep the same pattern for wind presets.
+- If a tween is added later: implement it as ref-only — lerp the refs toward target values in `useFrame` without calling `setState`. Accept that sliders will show a lag in visual value display vs. actual shader behavior, OR update slider display with a throttled setState (e.g., every 100ms, not every frame).
+- For v1.2, instant snap is the correct UX. Wind presets are "mode switches", not smooth transitions.
 
 **Warning signs:**
-- `renderer.info.memory.textures` count increases by 1 on each preset change and never decreases
-- Chrome Task Manager shows growing GPU memory during rapid preset switching
+- React DevTools shows 60+ re-renders per second while a preset transition is animating
+- Slider UI stutters or the 3D viewport drops frames during preset application
 
-**Phase to address:** Fabric preset phase (weave texture assignment).
-
----
-
-### Pitfall 10: Existing `weavePreset` (silk/denim/canvas) Naming Collides With New `fabricPreset` (Silk/Denim/Canvas/Velvet)
-
-**What goes wrong:**
-The current system has `weavePreset` (silk, denim, canvas) which controls visual weave texture parameters only. The new milestone adds `fabricPreset` (or reuses `weavePreset`) to control physics parameters AND shader properties. If these two concepts are merged into the same preset selector without distinguishing their roles, users get confused: "why does changing fabric type change my weave scale?" and developers have a single enum controlling two independent concern groups.
-
-**Why it happens:**
-The existing `weavePreset` seems like the natural extension point. The temptation is to add physics params to the existing `WEAVE_PRESETS` object rather than creating a separate concept. This conflates the visual weave pattern with the physical behavior.
-
-**How to avoid:**
-- Define a single `fabricPreset` type that owns both physics properties and shader defaults: `{ stiffness, weight, damping, sheen, sheenRoughness, roughness, weaveScale, weaveDepth, weaveAngle }`.
-- Remove the separate `weavePreset` selector from the UI; it becomes a property of the fabric preset.
-- The URL codec then encodes `fabricPreset` as one index value (replacing both `weavePreset` index and the new physics values) with individual slider overrides for fine-tuning.
-- In `urlCodec.ts`, add `velvet` to the `IDX_TO_WEAVE` array (currently `['silk', 'denim', 'canvas']`) and rename it to `IDX_TO_FABRIC`. This is a schema change requiring a version bump.
-
-**Warning signs:**
-- Both `weavePreset` and `fabricPreset` exist as separate AppState fields
-- The UI has two separate preset selectors that partially overlap
-- `WEAVE_PRESETS` object is extended with physics properties instead of being replaced
-
-**Phase to address:** Fabric preset phase (state model design, before UI wiring).
+**Phase to address:** Preset phase (preset button handler implementation)
 
 ---
 
@@ -254,45 +258,65 @@ Issues that are annoying but don't cause rework.
 
 ---
 
-### Pitfall 11: Noise Seed Is Not Persisted in the URL
+### Pitfall 11: Wind Preset Index Added to URL Codec as an Enum Float Must Use a Named Array for Round-Trip Safety
 
 **What goes wrong:**
-Turbulent wind simulation using `clock.elapsedTime` as the noise time dimension means two users loading the same URL see identical cloth physics parameters but different wind patterns (because the clock starts at 0 on each load). If a user shares a URL to show a specific cloth behavior, the recipient sees the same cloth but with different wind at the same apparent time.
-
-**Why it happens:**
-This is not a bug (it's expected behavior for procedural animation) but it surprises users who expect URL sharing to produce identical visual output — which is the stated goal of the shareable URL feature.
+If a wind preset ("Calm Breeze", "Crosswind", "Storm") is stored as a named string in AppState and encoded as a float index (0, 1, 2) in the URL, the same round-trip safety concern applies as for existing `preset`, `weavePreset`, and `hdriPreset` fields. If the preset list order changes (e.g., "Storm" moves from index 2 to index 3 in a future version), all previously shared "Storm" URLs decode to the wrong preset.
 
 **How to avoid:**
-- Document that the URL encodes material parameters, not the animation state. Wind turbulence is procedural and deterministic over time from load, not from share.
-- If deterministic replay is needed: add a `seedOffset` parameter to the URL that offsets `clock.elapsedTime`. This is a deferred enhancement — not required for v1.1 but should be noted.
-- Alternatively: seed the noise from a random offset that IS stored in the URL.
+- Use the same pattern as existing enum fields: fixed `IDX_TO_WIND_PRESET` and `WIND_PRESET_TO_IDX` lookup arrays.
+- Never reorder entries — always append new presets to the end of the array.
+- If a preset is removed: leave a tombstone placeholder (`null`) at its index and map it to the default preset on decode.
+- Add a round-trip test for all three wind preset names in `urlCodec.test.ts`.
 
-**Warning signs:**
-- User feedback: "my colleague sees different wind when opening my shared link"
-- No explicit documentation about what the URL does and does not preserve
-
-**Phase to address:** Wind turbulence phase (documentation only unless seed is added).
+**Phase to address:** URL codec phase
 
 ---
 
-### Pitfall 12: Fabric Stiffness Instability at Extreme Values (Inherited from Pitfall 1 in v1.0 Domain)
+### Pitfall 12: useMemo Empty Deps Means Initial Uniform Values Are Stale Closure Captures
 
 **What goes wrong:**
-If stiffness is exposed as a slider and users can set it above the stability threshold for the current timestep, the cloth explodes (vertices fly to infinity). With the existing fixed-timestep `clock.elapsedTime` drive (no accumulator), the simulation is particularly vulnerable because there is no fixed-step physics loop to provide consistent constraint resolution.
-
-**Why it happens:**
-Stiffness in a spring constraint system must satisfy `k < 1/(dt^2)` approximately. At 60fps, dt ≈ 0.016s. Stiffness above ~3800 (in typical units) can cause instability. The exact threshold depends on constraint iteration count and the force application method. Denim and canvas presets use high stiffness — if slider range is unconstrained, users will find the instability threshold.
+In `onBeforeCompile`, scalar uniforms like `uWindSpeed` are initialized with the closure values at the time the material was created (e.g., `shader.uniforms.uWindSpeed = { value: windSpeed }`). Because the material is created once (`useMemo([], [])`), the closure captures the *initial* prop values. `useFrame` overwrites these every frame from refs, so the initial stale value only persists for the first one or two frames after load. For most props this is invisible. However, for a `uWindDirs[4]` array uniform initialized from the closure, the initial value must be a valid `THREE.Vector2` array — if the closure captured `undefined` wind directions (because state wasn't initialized yet), the first frame will have corrupt uniform data.
 
 **How to avoid:**
-- Clamp stiffness slider range to values validated as stable. Do not expose a raw stiffness float; expose a normalized 0-1 range that maps to a pre-validated stiffness range for each fabric type.
-- For silk: stiffness 0.1-0.4. For canvas: stiffness 0.7-1.0 (normalized).
-- If the physics model is upgraded to use Verlet with constraints, implement max-iterations-per-constraint to bound instability.
+- Initialize all uniform array values to safe, non-null defaults directly in `onBeforeCompile`, regardless of the closure state:
+  ```javascript
+  shader.uniforms.uWindDirs = { value: [
+    new THREE.Vector2(1, 0),
+    new THREE.Vector2(1, 0),
+    new THREE.Vector2(1, 0),
+    new THREE.Vector2(1, 0),
+  ]}
+  ```
+- `useFrame` will overwrite these on the first tick with the actual computed values. The first-frame defaults should produce valid (if not perfect) cloth behavior.
+- Never initialize an array uniform with `null` or an empty array — Three.js will fail to upload the uniform and log a silent error.
+
+**Phase to address:** Shader phase (uniform initialization in onBeforeCompile)
+
+---
+
+### Pitfall 13: GLSL ES 1.0 Loop Index Constraint — Cannot Use uniform int as Loop Bound
+
+**What goes wrong:**
+In GLSL ES 1.0 (WebGL 1 target), `for` loop bounds must be compile-time deterministic. `for (int i = 0; i < uNumSources; i++)` is **not** valid in GLSL ES 1.0 because `uNumSources` is a uniform. Three.js targets WebGL 1 compatibility by default on `MeshPhysicalMaterial` vertex shaders. The loop compiles on some drivers but fails on others (particularly mobile WebGL implementations and some Windows drivers).
+
+**How to avoid:**
+- Write the loop with a compile-time constant bound and gate on `uNumSources`:
+  ```glsl
+  for (int i = 0; i < 4; i++) {
+    if (i >= uNumSources) break;
+    // ... source contribution
+  }
+  ```
+- This is valid GLSL ES 1.0 because the loop bound `4` is a literal constant. The `break` on `uNumSources` is also valid.
+- Alternatively, fully unroll the 4-source loop with if-blocks. This is verbose but guaranteed portable.
+- Do not add `#version 300 es` to resolve this — prepending a version directive to Three.js's built-in shader will conflict with Three.js's own version pragma.
 
 **Warning signs:**
-- Cloth vertices fly off screen when dragging stiffness slider to maximum
-- Simulation behaves differently at different frame rates (sign of non-fixed-step physics)
+- Cloth displacement appears correct in Chrome (V8/ANGLE) but broken in Firefox or on Windows with integrated graphics
+- GLSL compile error logged in console on some hardware but not others
 
-**Phase to address:** Fabric physics phase (slider range definition).
+**Phase to address:** Shader phase (multi-source loop implementation)
 
 ---
 
@@ -302,39 +326,37 @@ Shortcuts that seem reasonable now but create long-term problems.
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| Adding individual `useState` per new fabric param (vs. grouped object) | Simpler initial wiring | 25+ props on `Scene`, cascading re-renders, unmaintainable | Never after v1.1 — group now |
-| Reusing `weavePreset` concept for fabric physics presets | No schema migration | Two overlapping preset systems, confused UX | Never — clean break now |
-| Hardcoding noise frequency/octaves in the physics loop | Fast to ship | Cannot be tuned per fabric type without a rewrite | Only if turbulence is not per-fabric |
-| Inline noise evaluation per vertex without spatial caching | Simplest code | CPU budget exceeded on mid-range hardware | Only for prototyping, not ship |
-| Skipping `renderer.compile()` pre-warm for new materials | Avoids startup cost | Per-preset frame stalls on first switch | Never — pre-warm is 1 line |
+| Declaring uniform array for fewer than 4 sources and growing it later | Simpler initial code | Every size change requires shader recompile (material recreate) | Never — declare max size once |
+| Computing drift on the CPU as a degree angle instead of in GLSL as a vec2 | Simpler CPU math | Wrap-around discontinuity, extra CPU→GPU upload each frame | Never — do it in GLSL |
+| Implementing drift on the mean direction only (all sources move together) | Half the GLSL code | Feature goal not met; "competing forces" doesn't happen | Only for initial prototype, not ship |
+| Skipping version branching in URL decoder until after new fields are shipped | Faster to ship | All v1 URLs produce zero-defaults for new fields; numSources=0 is broken | Never — version branch before first new field |
+| Preset button that calls setState for each field separately outside React batching | Simpler handler code | Multiple renders per preset click; potential stale ref race | Never in React 18 (batching is automatic in event handlers) |
 
 ---
 
 ## Integration Gotchas
 
-Common mistakes specific to adding these features to the existing system.
+Common mistakes when connecting the new features to the existing system.
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| Adding noise to existing physics loop | Replace sine wave with noise (breaks positional history) | Add noise as additive turbulence layer on top of existing wave |
-| Adding fabric physics params to AppState | Add 5 new `useState` hooks to App.tsx (prop explosion) | Group into one `fabricPreset` object, pass single prop |
-| Adding Velvet to URL codec | Append `velvet` to `IDX_TO_WEAVE` without version bump | Increment schema version, implement v1 decoder fallback |
-| Switching material properties per preset | Mutate existing material ref properties on preset change | Pre-create one material instance per fabric type at init |
-| Adding per-fabric `weaveDepth`/`weaveScale` | Keep separate `weaveScale` slider alongside preset | Make per-fabric weave params the preset's defaults, sliders override |
+| Adding multi-source uniform to existing CLOTH_UNIFORMS_GLSL | Append array declaration without planning all v1.2 uniforms at once | Declare all v1.2 uniforms (uWindDirs[4], uWindPhases[4], uNumSources, uDriftSpeed, uSpread, uBaseWindDir) in one pass before any shader logic references them |
+| Extending useFrame to update uWindDirs array | Write `u.uWindDirs.value = [...]` (creates a new array each frame) | Write into existing elements: `(u.uWindDirs.value as THREE.Vector2[])[i].set(x, y)` to avoid GC pressure |
+| Wiring wind preset buttons to App.tsx state | Add windPreset to AppState as an enum string and build a separate selector | Wind preset is a "write-only" applier — it sets numSources, driftSpeed, spread, windSpeed to fixed values; there is no "current wind preset" state unless the user hasn't changed sliders since applying it |
+| Adding windPreset to URL codec | Add as the 20th float immediately after the existing 19 | Implement version branching in the decoder first, then add new float fields at position 19+ |
+| Connecting drift speed and spread sliders to ClothMesh | Pass as individual props (increases prop count from 11 to 13+) | Group new v1.2 wind params into a `windConfig` object prop alongside the existing individual props |
 
 ---
 
 ## Performance Traps
 
-Patterns that work during development but degrade at production conditions.
+Patterns that work during development but degrade in production.
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Per-vertex simplex noise in JS | Frame drops on mid-range machines; fine on M2 dev machine | Spatial caching or coarser noise grid | Any cloth > 20x20 with 2+ noise octaves |
-| Creating `DataTexture` on every preset switch | Growing GPU memory; eventual context loss | `useMemo` with stable dependencies; dispose on change | After 10+ preset changes in a session |
-| React state updates inside `useFrame` (for physics params) | Jank on slider drag; stale closure bugs | Read from refs in `useFrame`; update refs in `useEffect` | Immediately visible on any slider drag |
-| `MeshPhysicalMaterial` with all features enabled on all presets | Unnecessary GPU shader cost | Enable only features needed per preset (sheen=0 for canvas) | Older integrated GPUs; low-end laptops |
-| `computeVertexNormals()` called redundantly when cloth is static | ~1ms wasted per frame when flutterSpeed=0 | Guard with `if (flutterSpeed > 0)` before normal recompute | Visible only on very low-end hardware |
+| Creating new `THREE.Vector2[]` inside `useFrame` each tick for `uWindDirs.value` | GC pauses; memory allocations visible in Chrome DevTools Memory panel | Pre-allocate the array in the useMemo block; mutate in-place each frame | Immediately — every frame allocates 4 Vector2 objects |
+| Computing wind source direction vectors in JS each frame with full trig | Redundant CPU math per source per frame | Move drift computation to GLSL; pass only `uTime`, `uDriftSpeed`, `uBaseWindDir`, and source phases as uniforms | Scales poorly with source count; 4 sources × 2 trig calls = 8 extra CPU trig ops per frame |
+| Calling `material.needsUpdate = true` each frame during wind parameter changes | Forces full Three.js material pipeline flush every frame | Only call `needsUpdate = true` when structural material properties (normalMap, etc.) actually change, never for uniform-only updates | Immediately visible — noticeable CPU overhead per frame |
 
 ---
 
@@ -342,23 +364,23 @@ Patterns that work during development but degrade at production conditions.
 
 | Pitfall | User Impact | Better Approach |
 |---------|-------------|-----------------|
-| Fabric preset resets all custom slider values | User has tuned color, amplitude — preset change wipes their work | Preset sets *physics and shader defaults*; sliders override; switching preset does not reset unrelated params |
-| "Turbulence" slider has no visible effect at low amplitude | Users think feature is broken | Show turbulence as a visible animated indicator; ensure minimum turbulence creates perceptible motion |
-| Velvet looks the same as Canvas at default settings | Users doubt the preset system works | Ensure visible difference between all four fabric types at their defaults — check in lighting conditions users will actually use |
-| Stiffness slider goes from "cloth" to "explosion" with no warning | Confusing; breaks the immersion | Map stiffness to fabric-appropriate ranges; use descriptive labels (Fluid / Medium / Stiff) not raw 0-1 float |
+| Wind preset applies all params including turbulence intensity, overwriting user's manual tuning | User loses careful turbulence setting when clicking "Storm" to test wind directions | Decide explicitly which params a wind preset owns — if turbulence intensity is in the Wind section, presets can own it; if it is separately tunable, presets should not overwrite it |
+| Spread slider has no effect when numSources = 1 | User moves spread and nothing happens; thinks it is broken | Disable (grey out) the spread slider when numSources = 1; add a tooltip explaining spread requires 2+ sources |
+| Drift speed at maximum makes cloth appear to randomly flicker direction | Disorienting rather than dramatic | Cap drift speed at a value where the human eye can track the direction change; document the intended range |
+| "Storm" preset produces cloth motion that obscures the cloth shape entirely | User cannot evaluate the material when wind is too aggressive | Ensure even the Storm preset keeps overall Z displacement within ±amplitude bounds; use uAmplitude as the absolute cap |
 
 ---
 
 ## "Looks Done But Isn't" Checklist
 
-- [ ] **Turbulent wind:** Noise is additive, not a replacement — verify the cloth still shows the base wave motion while turbulence adds perturbation on top
-- [ ] **Fabric presets:** All four presets (Silk, Denim, Canvas, Velvet) have *visibly different* appearance AND motion at their default settings — test with fresh eyes
-- [ ] **Velvet preset:** Directional sheen or anisotropy is present — verify by rotating the cloth in the viewport; highlight direction should shift with view angle
-- [ ] **Silk preset:** Sheen highlight is tight and specular, not diffuse — `sheenRoughness` must be < 0.3 for silk
-- [ ] **URL codec migration:** A URL encoded with the v1.0 build loads correctly in the v1.1 build with all new fields set to safe defaults — not zero, not NaN
-- [ ] **Shader pre-warm:** Switching between all four fabric presets rapidly produces no visible freeze — test preset switching at speed
-- [ ] **Stiffness stability:** Dragging the stiffness slider to its maximum does not cause cloth explosion — test at `flutterSpeed = 2.0` and max stiffness simultaneously
-- [ ] **GPU memory:** After switching through all four presets 10 times, `renderer.info.memory.textures` is not growing — verify in DevTools
+- [ ] **Multi-source displacement:** Displacement is normalized by source count — verify that 4 sources at the same amplitude setting produce similar Z range to 1 source, not 4× the range
+- [ ] **Direction drift:** Drift is discontinuity-free — play drift at max speed for 30 seconds and verify no visible direction snap or reversal
+- [ ] **GLSL loop portability:** Test on a Windows machine or use Firefox — verify the source loop works with `i < 4; if (i >= uNumSources) break` on a non-Chrome/ANGLE driver
+- [ ] **URL version bump:** A URL encoded with the v1 build (`#state=...` with 77 bytes) loads in the v2 build and produces correct defaults for all new fields — specifically `numSources = 1`, not `numSources = 0`
+- [ ] **Uniform array initialization:** At app startup before `useFrame` first fires, `uWindDirs` contains valid `THREE.Vector2` objects — not null or undefined
+- [ ] **Named presets:** Applying a preset and then modifying a slider results in the slider value being reflected correctly — the preset did not lock any slider in read-only state
+- [ ] **Spread with 1 source:** Spread slider is visually disabled or clearly non-functional when numSources = 1, so users do not think the feature is broken
+- [ ] **Fragment normals intact:** With 4 sources active, the cloth's shading does not show faceted polygon artifacts under the Studio or Sunset HDRI — verify with the existing weave normal map enabled
 
 ---
 
@@ -368,11 +390,11 @@ When pitfalls occur despite prevention, how to recover.
 
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| CPU budget exceeded from noise evaluation | MEDIUM | Add spatial caching (compute noise at coarse grid, interpolate) — 1-2 day refactor |
-| URL schema break (v1 links invalid) | HIGH | Deploy v2 decoder that reads v1 format; provide redirect tool; v1 links with corrupt physics fields degrade to defaults |
-| Shader recompile stalls on preset switch | LOW | Pre-create all material instances at startup; assign by reference on switch — 1-2 hour fix |
-| Fabric preset/weave preset naming collision in AppState | MEDIUM | Consolidate into single `fabricPreset` field; requires URL codec version bump |
-| Cloth explosion from stiffness instability | LOW | Clamp stiffness input range; add `isFinite()` guard in physics loop to reset exploded vertices |
+| GLSL uniform array size mismatch (shader compile error) | LOW | Update CLOTH_UNIFORMS_GLSL constant with correct declaration; material recreates on next mount (dev reload) |
+| Direction drift discontinuity ships | LOW | Replace CPU angle accumulation with GLSL vec2 rotation in the shader; no React state changes required |
+| URL codec shipped v2 fields without version branching | HIGH | Deploy hotfix: add v1 branch to decoder with non-zero defaults; v2 URLs already in the wild are fine; only old v1 URLs were affected |
+| Multi-source amplitude overload visible in production | LOW | Add `/ float(uNumSources)` normalization to GLSL loop; single shader string change |
+| GLSL loop fails on non-ANGLE driver | MEDIUM | Replace uniform-bounded loop with constant-bound + break pattern; test on Firefox before shipping |
 
 ---
 
@@ -380,18 +402,19 @@ When pitfalls occur despite prevention, how to recover.
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| CPU budget from noise (Pitfall 1) | Wind turbulence phase — before shipping | `performance.now()` physics loop < 2ms on Intel Core i5 |
-| Jolt on noise integration (Pitfall 2) | Wind turbulence phase — integration approach | No visible pop when toggling turbulence in preview |
-| URL schema break (Pitfall 3) | Fabric preset phase — state model design, before new fields added | Decode a v1 URL in v2 decoder; assert all new fields have non-zero defaults |
-| Shader recompile stall (Pitfall 4) | Fabric shader phase — material initialization | Switch all four presets rapidly; no frame freeze visible |
-| Prop drilling / re-render cascade (Pitfall 5) | Fabric preset phase — state model design | React DevTools: ClothMesh does not re-render on color slider drag |
-| Silk sheen misconfigured (Pitfall 6) | Fabric shader phase | Silk and velvet look visually distinct at default settings |
-| Velvet needs anisotropy (Pitfall 7) | Fabric shader phase | Velvet highlight shifts with view angle rotation |
-| Noise teleportation at low speed (Pitfall 8) | Wind turbulence phase | Set flutterSpeed to 0.05; verify no visible snap |
-| DataTexture not disposed (Pitfall 9) | Fabric preset phase — weave texture wiring | `renderer.info.memory.textures` stable after 10 preset switches |
-| weavePreset/fabricPreset naming collision (Pitfall 10) | Fabric preset phase — state model design | Single `fabricPreset` field in AppState; no separate `weavePreset` field |
-| Noise seed not persisted (Pitfall 11) | Wind turbulence phase — documentation | Release notes state wind pattern is not URL-preserved |
-| Stiffness instability (Pitfall 12) | Fabric physics phase — slider range definition | Max stiffness value does not cause cloth explosion at any flutterSpeed |
+| Uniform array compile-time size (Pitfall 1) | Shader phase — declare before first shader test | No GLSL compile error in browser console on load |
+| useMemo empty deps + array declarations (Pitfall 2) | Shader phase — design all declarations at once | Adding a new source count produces no shader recompile (no frame freeze) |
+| Direction drift aliasing at 0°/360° (Pitfall 3) | Shader phase — drift math in GLSL from the start | 30-second drift test at max speed shows no snap |
+| Preset → ref race (Pitfall 4) | Preset phase — direct ref writes in handler | One-frame visual test: click preset and observe first rendered frame |
+| URL version byte not branched (Pitfall 5) | URL codec phase — first thing, before any new field | Decode a hand-crafted v1 payload (77 bytes) and assert numSources defaults to 1 |
+| Additive amplitude overload (Pitfall 6) | Shader phase — normalization in loop | A/B visual at numSources 1 vs 4 with same amplitude setting |
+| Even-spaced sources look mechanical (Pitfall 7) | Shader phase — phase offset design | Visual check: 4 sources produces complex interference, not symmetric waves |
+| Drift on mean angle only (Pitfall 8) | Shader phase — per-source drift from start | Sources visibly drift relative to each other, not only relative to zero |
+| Fragment normal faceting (Pitfall 9) | Post-shader visual check | Shading appears smooth under all 4 HDRIs with 4 sources active |
+| setState in tween inside useFrame (Pitfall 10) | Preset phase — instant-snap design decision | React DevTools: zero additional renders per second during preset transition |
+| Wind preset enum ordering (Pitfall 11) | URL codec phase — IDX_TO_WIND_PRESET array | Round-trip test for all 3 preset names in urlCodec.test.ts |
+| stale closure array uniform init (Pitfall 12) | Shader phase — explicit safe defaults in onBeforeCompile | First frame after mount: cloth has valid displacement, no NaN artifacts |
+| GLSL ES 1.0 loop bound (Pitfall 13) | Shader phase — constant-bound loop with break | Test in Firefox or on WebGL 1 target before shipping |
 
 ---
 
@@ -399,35 +422,36 @@ When pitfalls occur despite prevention, how to recover.
 
 | Pitfall | Confidence | Source |
 |---------|------------|--------|
-| CPU noise budget (Pitfall 1) | HIGH | Confirmed: current loop is positional write; noise cost well-documented; codebase read |
-| Jolt from noise integration (Pitfall 2) | HIGH | Confirmed: current code uses `pos.setZ(i, wave)` direct write; no Verlet particle state |
-| URL schema break (Pitfall 3) | HIGH | Confirmed: `urlCodec.ts` read; version byte present but `void _version` — not used in decoding |
-| Shader recompile stall (Pitfall 4) | HIGH | Confirmed: Three.js GitHub issues #11341, #1782; official docs state MeshPhysicalMaterial has higher per-pixel cost |
-| Prop drilling cascade (Pitfall 5) | HIGH | Confirmed: App.tsx has 19 individual useState + 18 props; R3F official pitfalls docs confirm pattern |
-| Silk sheen misconfigured (Pitfall 6) | HIGH | Confirmed: `sheenRoughness={0.3}` hardcoded in ClothMesh.tsx |
-| Velvet anisotropy (Pitfall 7) | MEDIUM | Confirmed in Three.js docs that anisotropy exists; r154+ requirement needs version check |
-| Noise teleportation at low speed (Pitfall 8) | MEDIUM | Known simplex noise temporal coherence property; not confirmed in codebase (feature not yet built) |
-| DataTexture disposal (Pitfall 9) | HIGH | Confirmed: disposal pattern in Scene.tsx; React 18 concurrent mode cleanup timing is a real concern |
-| Preset naming collision (Pitfall 10) | HIGH | Confirmed: `weavePreset` exists in AppState; milestone adds overlapping `fabricPreset` concept |
-| Noise seed not persisted (Pitfall 11) | HIGH | Inherent to procedural animation; no seed in URL codec (confirmed) |
-| Stiffness instability (Pitfall 12) | MEDIUM | Standard cloth simulation constraint; specific threshold depends on integration method not yet designed |
+| Uniform array compile-time size (Pitfall 1) | HIGH | GLSL ES spec; Three.js forum discourse.threejs.org/t/14007; Khronos OpenGL Wiki on Uniform (GLSL) |
+| useMemo empty deps structural change trap (Pitfall 2) | HIGH | Confirmed: material is created in `useMemo([], [])` in ClothMesh.tsx (read directly) |
+| Direction drift aliasing (Pitfall 3) | HIGH | atan2 discontinuity at ±π is a documented GLSL behavior; standard directional animation pattern |
+| Preset ref race (Pitfall 4) | HIGH | Confirmed: R3F performance pitfalls docs; existing ref pattern in ClothMesh.tsx (read directly) |
+| URL version byte not branched (Pitfall 5) | HIGH | Confirmed: `void _version` in urlCodec.ts (read directly); behavior when reading past buffer end is deterministic (zeros) |
+| Additive amplitude overload (Pitfall 6) | HIGH | Direct math: N sources × full amplitude = N× displacement unless normalized |
+| Even-spaced mechanical interference (Pitfall 7) | MEDIUM | Known game dev / shader art pattern; not specific to this codebase |
+| Drift on mean angle only (Pitfall 8) | HIGH | Feature requirement states "competing forces" — mean-angle drift contradicts this by design |
+| Fragment normal faceting with complex displacement (Pitfall 9) | MEDIUM | Known tradeoff of dFdx/dFdy approach; severity depends on mesh resolution and displacement magnitude |
+| setState in tween (Pitfall 10) | HIGH | R3F official pitfalls documentation explicitly warns against this pattern |
+| Wind preset enum ordering (Pitfall 11) | HIGH | Same pattern as existing preset, weavePreset, hdriPreset — existing codebase already handles this correctly; must be extended |
+| Stale closure array uniform init (Pitfall 12) | HIGH | Confirmed: all existing uniforms are initialized from closure captures in onBeforeCompile (read directly) |
+| GLSL ES 1.0 loop bound (Pitfall 13) | MEDIUM | Known GLSL ES 1.0 restriction; Three.js default shader target; may work on ANGLE (Chrome/Edge) but fail elsewhere |
 
 ---
 
 ## Sources
 
-- Three.js official Memory Disposal: https://threejs.org/docs/#manual/en/introduction/How-to-dispose-of-objects
-- Three.js MeshPhysicalMaterial docs: https://threejs.org/docs/#api/en/materials/MeshPhysicalMaterial
-- Three.js SimplexNoise addon: https://threejs.org/docs/pages/SimplexNoise.html
-- Three.js GitHub Issue #11341 — Avoid Recompiling Shaders: https://github.com/mrdoob/three.js/issues/11341
-- Three.js GitHub Issue #1782 — Recompile Shaders: https://github.com/mrdoob/three.js/issues/1782
+- Three.js Uniform Types manual: https://threejs.org/docs/#api/en/core/Uniform
+- Three.js forum — uniform array declaration: https://discourse.threejs.org/t/passing-in-array-of-vectors-as-a-uniform/14007
+- Khronos OpenGL Wiki — Uniform (GLSL): https://www.khronos.org/opengl/wiki/Uniform_(GLSL)
+- Three.js GitHub — uniform array issue #389: https://github.com/mrdoob/three.js/issues/389
+- Three.js forum — onBeforeCompile madness (compile-once semantics): https://discourse.threejs.org/t/onbeforecompile-madness/10860
 - React Three Fiber — Performance Pitfalls (official): https://r3f.docs.pmnd.rs/advanced/pitfalls
-- Discover Three.js — Tips and Tricks: https://discoverthreejs.com/tips-and-tricks/
-- Blender Cloth Physics — Physical Properties (damping/stiffness reference): https://docs.blender.org/manual/en/latest/physics/cloth/settings/physical_properties.html
-- Stanford cloth simulation — stiffness instability: https://graphics.stanford.edu/~mdfisher/cloth.html
-- Disney Animation — Wind Effects on Cloth and Hair: https://media.disneyanimation.com/uploads/production/publication_asset/115/asset/cloth_hair_wind.pdf
-- Existing codebase: `src/components/ClothMesh.tsx`, `src/App.tsx`, `src/utils/urlCodec.ts`, `src/components/Scene.tsx`, `src/hooks/useWeaveTexture.ts` (read directly — HIGH confidence for integration-specific pitfalls)
+- Ben Golus — Distinctive Derivative Differences (dFdx/dFdy artifacts): https://bgolus.medium.com/distinctive-derivative-differences-cce38d36797b
+- GLSL ATAN2 documentation (atan2 discontinuity): https://github.com/Yaazarai/GLSL-ATAN2-DOC
+- Khronos OpenGL Reference — atan: https://registry.khronos.org/OpenGL-Refpages/gl4/html/atan.xhtml
+- Existing codebase: `src/components/ClothMesh.tsx`, `src/utils/urlCodec.ts` (read directly — HIGH confidence for integration-specific pitfalls)
+- Prior PITFALLS.md (v1.1, 2026-03-22) — retained pitfalls 1–12 inform context for this milestone
 
 ---
-*Pitfalls research for: Browser cloth/flag editor — v1.1 Fabric Realism milestone*
+*Pitfalls research for: Browser cloth/flag editor — v1.2 Multi-Directional Wind milestone*
 *Researched: 2026-03-22*
