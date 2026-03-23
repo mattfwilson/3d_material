@@ -8,7 +8,18 @@ A browser-based tool for motion designers to create and edit procedurally-define
 
 A motion designer can open the tool, dial in a convincing animated cloth material with no code, and instantly share it with a colleague or client via link.
 
-## Current Milestone: v1.1 Fabric Realism
+## Current Milestone: v1.2 Multi-Directional Wind
+
+**Goal:** Wind feels alive — direction shifts organically over time, multiple simultaneous sources create dramatic interference patterns, and named presets give instant access to expressive states from Calm Breeze to Storm.
+
+**Target features:**
+- Wind direction that drifts and shifts over time (organic, not static)
+- Multiple simultaneous wind sources (1–4) creating competing forces and interference patterns
+- User controls: direction spread, shift speed, number of sources
+- Named wind presets: Calm Breeze, Crosswind, Storm
+- URL encoding of new wind parameters
+
+## Upcoming: v1.1 Fabric Realism (in progress — Phases 5–8)
 
 **Goal:** Make fabric feel physically convincing — turbulent wind simulation, fabric-type presets with per-material physics and visual shading, and shader realism that matches each fabric's character.
 
@@ -36,12 +47,20 @@ A motion designer can open the tool, dial in a convincing animated cloth materia
 
 - [x] Shareable URL that encodes the full material definition — Validated in Phase 4: url-persistence
 
-### Active
+### Active (v1.1 — in progress)
 
 - [ ] Noise-based turbulent wind physics replacing deterministic sine wave
 - [ ] Fabric presets: Silk, Denim, Canvas, Velvet
 - [ ] Per-fabric physics properties: stiffness, weight, damping
 - [ ] Per-fabric shader realism: silk sheen, denim weave texture, velvet nap
+
+### Active (v1.2 — planned)
+
+- [ ] Wind direction shifts organically over time — cloth catches and adjusts with visible ripple
+- [ ] Multiple simultaneous wind sources (1–4) creating interference patterns and competing forces
+- [ ] User controls for direction spread, shift speed, and number of sources
+- [ ] Named wind presets: Calm Breeze, Crosswind, Storm
+- [ ] URL encodes new wind parameters for sharing
 
 ### Out of Scope
 
@@ -91,4 +110,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-03-22 — Milestone v1.1 Fabric Realism started. All v1.0 requirements validated. Active requirements set for turbulent physics, fabric presets, per-fabric physics/shading.*
+*Last updated: 2026-03-22 — Milestone v1.2 Multi-Directional Wind initialized. v1.1 in progress (Phases 5–8). v1.2 active requirements added: shifting wind direction, multiple sources, spread/speed controls, named presets.*
