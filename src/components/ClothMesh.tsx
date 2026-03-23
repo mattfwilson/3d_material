@@ -133,10 +133,30 @@ transformed.z = sineDisp + creaseDisp + noiseDisp;
 #include <project_vertex>
 `
 
-// NOTE: derivative normals are handled by setting flatShading = true on the material,
-// which makes Three.js compile its own FLAT_SHADED path (dFdx/dFdy) with all required
-// downstream variables (tbn, nonPerturbedNormal, faceDirection) correctly generated.
-// Do NOT inject a custom #include <normal_fragment_begin> replacement.
+// Fragment shader replacement for #include <normal_fragment_begin>
+// Computes per-pixel normals from screen-space derivatives of vViewPosition,
+// matching Three.js's FLAT_SHADED path without requiring flatShading: true on the material.
+export const DERIVATIVE_NORMAL_GLSL = /* glsl */`
+float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
+vec3 fdx = dFdx( vViewPosition );
+vec3 fdy = dFdy( vViewPosition );
+vec3 normal = normalize( cross( fdx, fdy ) );
+#ifdef DOUBLE_SIDED
+  normal *= faceDirection;
+#endif
+#ifdef USE_TANGENT
+  vec3 tangent = normalize( vTangent );
+  vec3 bitangent = normalize( vBitangent );
+  #ifdef DOUBLE_SIDED
+    tangent *= faceDirection;
+    bitangent *= faceDirection;
+  #endif
+  #if defined( TANGENTSPACE_NORMALMAP ) || defined( USE_CLEARCOAT_NORMALMAP )
+    mat3 vTBN = mat3( tangent, bitangent, normal );
+  #endif
+#endif
+vec3 geometryNormal = normal;
+`
 
 // ---------------------------------------------------------------------------
 // ClothMesh component
@@ -194,7 +214,7 @@ export function ClothMesh({
       normalMap: normalMap ?? undefined,
       normalScale: new THREE.Vector2(weaveDepth, weaveDepth),
       side: THREE.DoubleSide,
-      flatShading: true,  // enables Three.js FLAT_SHADED path → dFdx/dFdy normals for displaced surface
+      flatShading: false,  // normals computed explicitly via DERIVATIVE_NORMAL_GLSL in fragment shader
     })
 
     mat.onBeforeCompile = (shader) => {
@@ -218,6 +238,12 @@ export function ClothMesh({
       // Inject vertex shader: noise + fbm + uniforms prepended, displacement replaces project_vertex
       shader.vertexShader = SIMPLEX_NOISE_GLSL + FBM_GLSL + CLOTH_UNIFORMS_GLSL +
         shader.vertexShader.replace('#include <project_vertex>', CLOTH_DISPLACEMENT_GLSL)
+
+      // Inject fragment shader: derivative normals replace normal_fragment_begin
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        DERIVATIVE_NORMAL_GLSL
+      )
     }
 
     return mat
