@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { ControlPanel } from './ControlPanel'
 
 type Preset = 'flag' | 'banner' | 'draped'
-type WeavePreset = 'silk' | 'denim' | 'canvas'
+type FabricType = 'silk' | 'denim' | 'canvas' | 'velvet'
 type HdriPreset = 'studio' | 'sunset' | 'city' | 'night'
 
 const DEFAULT_PANEL_PROPS = {
@@ -21,10 +21,7 @@ const DEFAULT_PANEL_PROPS = {
   lightness: 75, onLightnessChange: vi.fn(),
   roughness: 0.6, onRoughnessChange: vi.fn(),
   sheen: 0.0, onSheenChange: vi.fn(),
-  weavePreset: 'canvas' as WeavePreset, onWeavePresetChange: vi.fn(),
-  weaveScale: 8, onWeaveScaleChange: vi.fn(),
-  weaveDepth: 0.3, onWeaveDepthChange: vi.fn(),
-  weaveAngle: 0, onWeaveAngleChange: vi.fn(),
+  fabricType: 'canvas' as FabricType, onFabricTypeChange: vi.fn(),
   hdriPreset: 'studio' as HdriPreset, onHdriPresetChange: vi.fn(),
   envIntensity: 1.0, onEnvIntensityChange: vi.fn(),
   // Phase 5 — Wind
@@ -38,10 +35,10 @@ beforeEach(() => {
 })
 
 describe('ControlPanel rendering', () => {
-  it('renders 19 slider inputs', () => {
+  it('renders 16 slider inputs', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
     const sliders = screen.getAllByRole('slider')
-    expect(sliders).toHaveLength(19)
+    expect(sliders).toHaveLength(16)
   })
 
   it('renders 3 preset buttons with text "Flag", "Banner", "Draped"', () => {
@@ -163,10 +160,10 @@ describe('Phase 3 rendering', () => {
     expect(screen.getByText('Lightness')).toBeInTheDocument()
     expect(screen.getByText('Roughness')).toBeInTheDocument()
     expect(screen.getByText('Sheen')).toBeInTheDocument()
-    expect(screen.getByText('Weave Scale')).toBeInTheDocument()
-    expect(screen.getByText('Weave Depth')).toBeInTheDocument()
-    expect(screen.getByText('Weave Angle')).toBeInTheDocument()
     expect(screen.getByText('Env Intensity')).toBeInTheDocument()
+    expect(screen.queryByText('Weave Scale')).not.toBeInTheDocument()
+    expect(screen.queryByText('Weave Depth')).not.toBeInTheDocument()
+    expect(screen.queryByText('Weave Angle')).not.toBeInTheDocument()
   })
 
   it('renders HDRI preset buttons with display labels', () => {
@@ -177,11 +174,12 @@ describe('Phase 3 rendering', () => {
     expect(screen.getByRole('button', { name: 'Night' })).toBeInTheDocument()
   })
 
-  it('renders weave preset buttons', () => {
+  it('renders fabric preset buttons: Silk, Denim, Canvas, Velvet', () => {
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} />)
     expect(screen.getByRole('button', { name: 'Silk' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Denim' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Canvas' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Velvet' })).toBeInTheDocument()
   })
 
   it('HDRI preset button fires onHdriPresetChange with value', () => {
@@ -191,11 +189,17 @@ describe('Phase 3 rendering', () => {
     expect(onHdriPresetChange).toHaveBeenCalledWith('sunset')
   })
 
-  it('weave preset button fires onWeavePresetChange with value', () => {
-    const onWeavePresetChange = vi.fn()
-    render(<ControlPanel {...DEFAULT_PANEL_PROPS} onWeavePresetChange={onWeavePresetChange} />)
+  it('fabric preset button fires onFabricTypeChange with value', () => {
+    const onFabricTypeChange = vi.fn()
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} onFabricTypeChange={onFabricTypeChange} />)
     fireEvent.click(screen.getByRole('button', { name: 'Silk' }))
-    expect(onWeavePresetChange).toHaveBeenCalledWith('silk')
+    expect(onFabricTypeChange).toHaveBeenCalledWith('silk')
+  })
+
+  it('active fabric type button has data-active="true"', () => {
+    render(<ControlPanel {...DEFAULT_PANEL_PROPS} fabricType="velvet" />)
+    expect(screen.getByRole('button', { name: 'Velvet' })).toHaveAttribute('data-active', 'true')
+    expect(screen.getByRole('button', { name: 'Silk' })).toHaveAttribute('data-active', 'false')
   })
 
   it('active HDRI preset has data-active="true"', () => {
@@ -237,8 +241,8 @@ describe('Phase 5 Wind section', () => {
     const onChange = vi.fn()
     render(<ControlPanel {...DEFAULT_PANEL_PROPS} onTurbulenceIntensityChange={onChange} />)
     const sliders = screen.getAllByRole('slider')
-    // Turbulence is the 18th slider (0-indexed: 17) — Geometry section has 4 sliders (Width, Height, Crease Depth, Resolution)
-    fireEvent.change(sliders[17], { target: { value: '0.75' } })
+    // Turbulence is the 15th slider (0-indexed: 14) — weave sliders removed in Phase 6
+    fireEvent.change(sliders[14], { target: { value: '0.75' } })
     expect(onChange).toHaveBeenCalledWith(0.75)
   })
 })

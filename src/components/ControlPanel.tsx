@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 type Preset = 'flag' | 'banner' | 'draped'
-type WeavePreset = 'silk' | 'denim' | 'canvas'
+type FabricType = 'silk' | 'denim' | 'canvas' | 'velvet'
 type HdriPreset = 'studio' | 'sunset' | 'city' | 'night'
 
 interface ControlPanelProps {
@@ -20,10 +20,7 @@ interface ControlPanelProps {
   lightness: number; onLightnessChange: (v: number) => void
   roughness: number; onRoughnessChange: (v: number) => void
   sheen: number; onSheenChange: (v: number) => void
-  weavePreset: WeavePreset; onWeavePresetChange: (p: WeavePreset) => void
-  weaveScale: number; onWeaveScaleChange: (v: number) => void
-  weaveDepth: number; onWeaveDepthChange: (v: number) => void
-  weaveAngle: number; onWeaveAngleChange: (v: number) => void
+  fabricType: FabricType; onFabricTypeChange: (t: FabricType) => void
   hdriPreset: HdriPreset; onHdriPresetChange: (p: HdriPreset) => void
   envIntensity: number; onEnvIntensityChange: (v: number) => void
   // Phase 5 — Wind
@@ -186,22 +183,13 @@ export function ControlPanel(props: ControlPanelProps) {
           <Slider label="Sheen" value={props.sheen} min={0} max={1} step={0.01}
             format={v => v.toFixed(2)} onChange={props.onSheenChange}
             tooltip="Fabric-like luster at glancing angles, simulating microscopic fiber reflection" />
-          <ButtonGroup<WeavePreset>
-            options={['silk', 'denim', 'canvas'] as const}
-            value={props.weavePreset}
-            onChange={props.onWeavePresetChange}
-            label="Weave"
-            tooltip="Fabric pattern: silk (tight, smooth), denim (diagonal twill), canvas (open plain weave)"
+          <ButtonGroup<FabricType>
+            options={['silk', 'denim', 'canvas', 'velvet'] as const}
+            value={props.fabricType}
+            onChange={props.onFabricTypeChange}
+            label="Fabric"
+            tooltip="Fabric type: each preset sets physics behavior — Silk flows freely, Canvas and Denim resist the wind, Velvet settles slowly"
           />
-          <Slider label="Weave Scale" value={props.weaveScale} min={1} max={20} step={0.5}
-            format={v => v.toFixed(1)} onChange={props.onWeaveScaleChange}
-            tooltip="Size of the woven thread pattern — lower zooms in, higher zooms out" />
-          <Slider label="Weave Depth" value={props.weaveDepth} min={0} max={1} step={0.01}
-            format={v => v.toFixed(2)} onChange={props.onWeaveDepthChange}
-            tooltip="Strength of the woven bump effect — how pronounced the thread texture appears" />
-          <Slider label="Weave Angle" value={props.weaveAngle} min={0} max={90} step={1}
-            format={v => v.toFixed(0)} unit="°" onChange={props.onWeaveAngleChange}
-            tooltip="Rotation of the weave pattern across the cloth surface" />
         </div>
       </section>
       <section>

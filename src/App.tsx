@@ -6,7 +6,7 @@ import { encode, decode } from './utils/urlCodec'
 import type { AppState } from './utils/urlCodec'
 
 type Preset = 'flag' | 'banner' | 'draped'
-type WeavePreset = 'silk' | 'denim' | 'canvas'
+type FabricType = 'silk' | 'denim' | 'canvas' | 'velvet'
 type HdriPreset = 'studio' | 'sunset' | 'city' | 'night'
 
 const PRESET_DIMENSIONS: Record<Preset, { width: number; height: number }> = {
@@ -29,22 +29,28 @@ export const DEFAULTS = {
   lightness: 75,
   roughness: 0.6,
   sheen: 0.0,
-  weavePreset: 'canvas' as WeavePreset,
+  fabricType: 'canvas' as FabricType,
+  weavePreset: 'canvas' as ('silk' | 'denim' | 'canvas'),  // codec compat — mirrors fabricType for v1 URL encoding
   weaveScale: 8,
   weaveDepth: 0.3,
   weaveAngle: 0,
   hdriPreset: 'studio' as HdriPreset,
   envIntensity: 1.0,
   // Phase 5
-  turbulenceIntensity: 0.3,
-  windSpeed: 1.0,
+  turbulenceIntensity: 0.005,
+  windSpeed: 0.10,
   meshResolution: 60,
 }
 
-const WEAVE_PRESETS: Record<WeavePreset, { scale: number; depth: number; angle: number }> = {
-  silk:   { scale: 2,  depth: 0.15, angle: 45 },
-  denim:  { scale: 8,  depth: 0.4,  angle: 30 },
-  canvas: { scale: 12, depth: 0.7,  angle: 0  },
+export const FABRIC_PRESETS: Record<FabricType, {
+  frequency: number; amplitude: number; flutterSpeed: number;
+  turbulenceIntensity: number; windSpeed: number;
+  weaveScale: number; weaveDepth: number; weaveAngle: number;
+}> = {
+  silk:   { frequency: 3.5, amplitude: 0.22, flutterSpeed: 2.0, turbulenceIntensity: 0.012, windSpeed: 0.25, weaveScale: 2,  weaveDepth: 0.15, weaveAngle: 45 },
+  denim:  { frequency: 1.5, amplitude: 0.10, flutterSpeed: 0.7, turbulenceIntensity: 0.003, windSpeed: 0.08, weaveScale: 8,  weaveDepth: 0.4,  weaveAngle: 30 },
+  canvas: { frequency: 2.0, amplitude: 0.15, flutterSpeed: 1.0, turbulenceIntensity: 0.005, windSpeed: 0.10, weaveScale: 12, weaveDepth: 0.7,  weaveAngle: 0  },
+  velvet: { frequency: 1.2, amplitude: 0.08, flutterSpeed: 0.5, turbulenceIntensity: 0.002, windSpeed: 0.06, weaveScale: 6,  weaveDepth: 0.5,  weaveAngle: 15 },
 }
 
 export default function App() {
@@ -62,7 +68,7 @@ export default function App() {
   const [lightness, setLightness] = useState(DEFAULTS.lightness)
   const [roughness, setRoughness] = useState(DEFAULTS.roughness)
   const [sheen, setSheen] = useState(DEFAULTS.sheen)
-  const [weavePreset, setWeavePreset] = useState<WeavePreset>(DEFAULTS.weavePreset)
+  const [fabricType, setFabricType] = useState<FabricType>(DEFAULTS.fabricType)
   const [weaveScale, setWeaveScale] = useState(DEFAULTS.weaveScale)
   const [weaveDepth, setWeaveDepth] = useState(DEFAULTS.weaveDepth)
   const [weaveAngle, setWeaveAngle] = useState(DEFAULTS.weaveAngle)
@@ -97,7 +103,7 @@ export default function App() {
         if (decoded.lightness !== undefined) setLightness(decoded.lightness)
         if (decoded.roughness !== undefined) setRoughness(decoded.roughness)
         if (decoded.sheen !== undefined) setSheen(decoded.sheen)
-        if (decoded.weavePreset !== undefined) setWeavePreset(decoded.weavePreset)
+        if (decoded.weavePreset !== undefined) setFabricType(decoded.weavePreset as FabricType)
         if (decoded.weaveScale !== undefined) setWeaveScale(decoded.weaveScale)
         if (decoded.weaveDepth !== undefined) setWeaveDepth(decoded.weaveDepth)
         if (decoded.weaveAngle !== undefined) setWeaveAngle(decoded.weaveAngle)
@@ -120,7 +126,7 @@ export default function App() {
         frequency, amplitude, flutterSpeed, windDirection,
         width, height, creaseDepth, preset,
         hue, saturation, lightness, roughness, sheen,
-        weavePreset, weaveScale, weaveDepth, weaveAngle,
+        weavePreset: fabricType, weaveScale, weaveDepth, weaveAngle,
         hdriPreset, envIntensity,
       })
       history.replaceState(null, '', `#state=${encoded}`)
@@ -132,7 +138,7 @@ export default function App() {
     frequency, amplitude, flutterSpeed, windDirection,
     width, height, creaseDepth, preset,
     hue, saturation, lightness, roughness, sheen,
-    weavePreset, weaveScale, weaveDepth, weaveAngle,
+    fabricType, weaveScale, weaveDepth, weaveAngle,
     hdriPreset, envIntensity,
   ])
 
@@ -142,11 +148,17 @@ export default function App() {
     setHeight(PRESET_DIMENSIONS[p].height)
   }
 
-  const handleWeavePresetChange = (p: WeavePreset) => {
-    setWeavePreset(p)
-    setWeaveScale(WEAVE_PRESETS[p].scale)
-    setWeaveDepth(WEAVE_PRESETS[p].depth)
-    setWeaveAngle(WEAVE_PRESETS[p].angle)
+  const handleFabricTypeChange = (t: FabricType) => {
+    setFabricType(t)
+    const p = FABRIC_PRESETS[t]
+    setFrequency(p.frequency)
+    setAmplitude(p.amplitude)
+    setFlutterSpeed(p.flutterSpeed)
+    setTurbulenceIntensity(p.turbulenceIntensity)
+    setWindSpeed(p.windSpeed)
+    setWeaveScale(p.weaveScale)
+    setWeaveDepth(p.weaveDepth)
+    setWeaveAngle(p.weaveAngle)
   }
 
   const handleReset = () => {
@@ -164,7 +176,7 @@ export default function App() {
     setLightness(DEFAULTS.lightness)
     setRoughness(DEFAULTS.roughness)
     setSheen(DEFAULTS.sheen)
-    setWeavePreset(DEFAULTS.weavePreset)
+    setFabricType(DEFAULTS.fabricType)
     setWeaveScale(DEFAULTS.weaveScale)
     setWeaveDepth(DEFAULTS.weaveDepth)
     setWeaveAngle(DEFAULTS.weaveAngle)
@@ -181,11 +193,9 @@ export default function App() {
         <color attach="background" args={['#111111']} />
         <Suspense fallback={null}>
           <Scene
+            physics={{ frequency, amplitude, flutterSpeed, turbulenceIntensity, windSpeed }}
             width={width}
             height={height}
-            frequency={frequency}
-            amplitude={amplitude}
-            flutterSpeed={flutterSpeed}
             windDirection={windDirection}
             creaseDepth={creaseDepth}
             hue={hue}
@@ -198,9 +208,9 @@ export default function App() {
             weaveAngle={weaveAngle}
             hdriPreset={hdriPreset}
             envIntensity={envIntensity}
-            turbulenceIntensity={turbulenceIntensity}
-            windSpeed={windSpeed}
+            hdriEnabled={true}
             meshResolution={meshResolution}
+            thickness={0}
           />
         </Suspense>
       </Canvas>
@@ -218,10 +228,7 @@ export default function App() {
         lightness={lightness} onLightnessChange={setLightness}
         roughness={roughness} onRoughnessChange={setRoughness}
         sheen={sheen} onSheenChange={setSheen}
-        weavePreset={weavePreset} onWeavePresetChange={handleWeavePresetChange}
-        weaveScale={weaveScale} onWeaveScaleChange={setWeaveScale}
-        weaveDepth={weaveDepth} onWeaveDepthChange={setWeaveDepth}
-        weaveAngle={weaveAngle} onWeaveAngleChange={setWeaveAngle}
+        fabricType={fabricType} onFabricTypeChange={handleFabricTypeChange}
         hdriPreset={hdriPreset} onHdriPresetChange={setHdriPreset}
         envIntensity={envIntensity} onEnvIntensityChange={setEnvIntensity}
         turbulenceIntensity={turbulenceIntensity} onTurbulenceIntensityChange={setTurbulenceIntensity}
