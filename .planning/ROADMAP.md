@@ -20,7 +20,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 2: Cloth Physics and Geometry** - Continuously animated cloth mesh with motion and geometry controls
 - [ ] **Phase 3: Material and Lighting Controls** - Full visual parameter panel: color, sheen, roughness, pattern, lighting, reset, labels
 - [x] **Phase 4: URL Persistence** - Shareable URL that fully restores the exact cloth configuration (completed 2026-03-22)
-- [ ] **Phase 5: Turbulent Wind Physics** - Noise-based turbulent cloth motion with intensity and speed controls
+- [x] **Phase 5: Turbulent Wind Physics** - Noise-based turbulent cloth motion with intensity and speed controls (completed 2026-03-23)
 - [ ] **Phase 6: Fabric Preset State and Physics** - Silk/Denim/Canvas/Velvet preset buttons that apply distinct physics profiles
 - [ ] **Phase 7: Per-Fabric Shader Realism** - Visually distinct shader per fabric type: silk sheen, denim weave, velvet nap, canvas matte
 - [ ] **Phase 8: URL Codec v2** - Backwards-compatible URL encoding of fabric type and new v1.1 parameters
@@ -103,7 +103,7 @@ Plans:
 **Plans**: 2 plans
 Plans:
 - [x] 05-01-PLAN.md — GPU shader migration: move all displacement to GLSL vertex shader with fBM simplex noise turbulence
-- [ ] 05-02-PLAN.md — Wind section UI in ControlPanel + visual verification checkpoint
+- [x] 05-02-PLAN.md — Wind section UI in ControlPanel + visual verification checkpoint
 
 ### Phase 6: Fabric Preset State and Physics
 **Goal**: Four named fabric presets (Silk, Denim, Canvas, Velvet) each apply a distinct physics profile, making cloth behavior immediately and visibly different between fabric types
@@ -192,7 +192,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 2. Cloth Physics and Geometry | 3/4 | In Progress|  |
 | 3. Material and Lighting Controls | 2/3 | In Progress|  |
 | 4. URL Persistence | 3/3 | Complete   | 2026-03-22 |
-| 5. Turbulent Wind Physics | 1/2 | In Progress|  |
+| 5. Turbulent Wind Physics | 2/2 | Complete   | 2026-03-23 |
 | 6. Fabric Preset State and Physics | 0/TBD | Not started | - |
 | 7. Per-Fabric Shader Realism | 0/TBD | Not started | - |
 | 8. URL Codec v2 | 0/TBD | Not started | - |

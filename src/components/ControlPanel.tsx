@@ -42,14 +42,15 @@ interface SliderProps {
   format: (v: number) => string
   unit?: string
   valueClassName?: string
+  tooltip?: string
   onChange: (v: number) => void
 }
 
-function Slider({ label, value, min, max, step, format, unit = '', valueClassName, onChange }: SliderProps) {
+function Slider({ label, value, min, max, step, format, unit = '', valueClassName, tooltip, onChange }: SliderProps) {
   return (
     <label className="flex flex-col gap-1">
       <div className="flex justify-between text-xs text-neutral-400">
-        <span>{label}</span>
+        <span title={tooltip} className={tooltip ? 'cursor-help' : undefined}>{label}</span>
         <span className={valueClassName}>{`${format(value)}${unit}`}</span>
       </div>
       <input
@@ -69,16 +70,18 @@ function ButtonGroup<T extends string>({
   onChange,
   label,
   labels,
+  tooltip,
 }: {
   options: readonly T[]
   value: T
   onChange: (v: T) => void
   label: string
   labels?: Record<string, string>
+  tooltip?: string
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs text-neutral-400">{label}</span>
+      <span title={tooltip} className={`text-xs text-neutral-400${tooltip ? ' cursor-help' : ''}`}>{label}</span>
       <div className="flex gap-2">
         {options.map(opt => (
           <button
@@ -123,13 +126,17 @@ export function ControlPanel(props: ControlPanelProps) {
         <h2 className="text-base font-semibold text-white mb-4">Motion</h2>
         <div className="flex flex-col gap-2">
           <Slider label="Frequency" value={props.frequency} min={0.5} max={8} step={0.1}
-            format={v => v.toFixed(1)} onChange={props.onFrequencyChange} />
+            format={v => v.toFixed(1)} onChange={props.onFrequencyChange}
+            tooltip="How many wave crests travel across the cloth per second" />
           <Slider label="Amplitude" value={props.amplitude} min={0} max={0.5} step={0.01}
-            format={v => v.toFixed(2)} onChange={props.onAmplitudeChange} />
+            format={v => v.toFixed(2)} onChange={props.onAmplitudeChange}
+            tooltip="How far the cloth peaks and valleys extend from its resting plane" />
           <Slider label="Flutter Speed" value={props.flutterSpeed} min={0.1} max={5} step={0.1}
-            format={v => v.toFixed(1)} unit={'×'} onChange={props.onFlutterSpeedChange} />
+            format={v => v.toFixed(1)} unit={'×'} onChange={props.onFlutterSpeedChange}
+            tooltip="Overall playback speed multiplier for the wave animation" />
           <Slider label="Wind Direction" value={props.windDirection} min={-180} max={180} step={1}
-            format={v => v.toFixed(0)} unit={'°'} onChange={props.onWindDirectionChange} />
+            format={v => v.toFixed(0)} unit={'°'} onChange={props.onWindDirectionChange}
+            tooltip="Angle the wave travels across the cloth surface (0° = left to right)" />
         </div>
       </section>
       <section>
@@ -140,47 +147,61 @@ export function ControlPanel(props: ControlPanelProps) {
             value={props.preset}
             onChange={props.onPresetChange}
             label="Preset"
+            tooltip="Quick starting shapes: flag (wide, horizontal), banner (tall, vertical), draped (hanging from top)"
           />
           <Slider label="Width" value={props.width} min={0.5} max={6} step={0.1}
-            format={v => v.toFixed(1)} unit="u" onChange={props.onWidthChange} />
+            format={v => v.toFixed(1)} unit="u" onChange={props.onWidthChange}
+            tooltip="Horizontal size of the cloth in scene units" />
           <Slider label="Height" value={props.height} min={0.5} max={6} step={0.1}
-            format={v => v.toFixed(1)} unit="u" onChange={props.onHeightChange} />
+            format={v => v.toFixed(1)} unit="u" onChange={props.onHeightChange}
+            tooltip="Vertical size of the cloth in scene units" />
           <Slider label="Crease Depth" value={props.creaseDepth} min={-0.5} max={0.5} step={0.01}
-            format={v => v.toFixed(2)} onChange={props.onCreaseDepthChange} />
+            format={v => v.toFixed(2)} onChange={props.onCreaseDepthChange}
+            tooltip="Adds a central fold — positive bows the cloth forward, negative bows it back" />
           <Slider label="Resolution" value={props.meshResolution} min={10} max={400} step={5}
-            format={v => `${v}×${v}`} onChange={props.onMeshResolutionChange} />
+            format={v => `${v}×${v}`} onChange={props.onMeshResolutionChange}
+            tooltip="Mesh density — higher values reveal finer surface detail and smoother edges (uses more GPU)" />
         </div>
       </section>
       <section>
         <h2 className="text-base font-semibold text-white mb-4">Material</h2>
         <div className="flex flex-col gap-2">
           <Slider label="Hue" value={props.hue} min={0} max={360} step={1}
-            format={v => v.toFixed(0)} unit="°" onChange={props.onHueChange} />
+            format={v => v.toFixed(0)} unit="°" onChange={props.onHueChange}
+            tooltip="Base color angle on the color wheel (0°=red, 120°=green, 240°=blue)" />
           <Slider label="Saturation" value={props.saturation} min={0} max={100} step={1}
-            format={v => v.toFixed(0)} unit="%" onChange={props.onSaturationChange} />
+            format={v => v.toFixed(0)} unit="%" onChange={props.onSaturationChange}
+            tooltip="Color vividness — 0% is grey, 100% is fully saturated" />
           <Slider label="Lightness" value={props.lightness} min={0} max={100} step={1}
-            format={v => v.toFixed(0)} unit="%" onChange={props.onLightnessChange} />
+            format={v => v.toFixed(0)} unit="%" onChange={props.onLightnessChange}
+            tooltip="Brightness — 0% is black, 50% is full color, 100% is white" />
           <div
             className="w-full h-6 rounded border border-neutral-600"
             style={{ backgroundColor: `hsl(${props.hue}, ${props.saturation}%, ${props.lightness}%)` }}
             data-testid="color-swatch"
           />
           <Slider label="Roughness" value={props.roughness} min={0} max={1} step={0.01}
-            format={v => v.toFixed(2)} onChange={props.onRoughnessChange} />
+            format={v => v.toFixed(2)} onChange={props.onRoughnessChange}
+            tooltip="Surface finish — 0 is mirror-glossy, 1 is fully matte and diffuse" />
           <Slider label="Sheen" value={props.sheen} min={0} max={1} step={0.01}
-            format={v => v.toFixed(2)} onChange={props.onSheenChange} />
+            format={v => v.toFixed(2)} onChange={props.onSheenChange}
+            tooltip="Fabric-like luster at glancing angles, simulating microscopic fiber reflection" />
           <ButtonGroup<WeavePreset>
             options={['silk', 'denim', 'canvas'] as const}
             value={props.weavePreset}
             onChange={props.onWeavePresetChange}
             label="Weave"
+            tooltip="Fabric pattern: silk (tight, smooth), denim (diagonal twill), canvas (open plain weave)"
           />
           <Slider label="Weave Scale" value={props.weaveScale} min={1} max={20} step={0.5}
-            format={v => v.toFixed(1)} onChange={props.onWeaveScaleChange} />
+            format={v => v.toFixed(1)} onChange={props.onWeaveScaleChange}
+            tooltip="Size of the woven thread pattern — lower zooms in, higher zooms out" />
           <Slider label="Weave Depth" value={props.weaveDepth} min={0} max={1} step={0.01}
-            format={v => v.toFixed(2)} onChange={props.onWeaveDepthChange} />
+            format={v => v.toFixed(2)} onChange={props.onWeaveDepthChange}
+            tooltip="Strength of the woven bump effect — how pronounced the thread texture appears" />
           <Slider label="Weave Angle" value={props.weaveAngle} min={0} max={90} step={1}
-            format={v => v.toFixed(0)} unit="°" onChange={props.onWeaveAngleChange} />
+            format={v => v.toFixed(0)} unit="°" onChange={props.onWeaveAngleChange}
+            tooltip="Rotation of the weave pattern across the cloth surface" />
         </div>
       </section>
       <section>
@@ -192,9 +213,11 @@ export function ControlPanel(props: ControlPanelProps) {
             onChange={props.onHdriPresetChange}
             label="Environment"
             labels={HDRI_LABELS}
+            tooltip="HDRI lighting preset: Studio (neutral white), Warm (golden hour), Cool (overcast city), Night (dark ambient)"
           />
           <Slider label="Env Intensity" value={props.envIntensity} min={0} max={3} step={0.05}
-            format={v => v.toFixed(2)} unit={'\u00d7'} onChange={props.onEnvIntensityChange} />
+            format={v => v.toFixed(2)} unit={'\u00d7'} onChange={props.onEnvIntensityChange}
+            tooltip="Brightness multiplier for the environment light" />
         </div>
       </section>
       <section>
@@ -207,6 +230,7 @@ export function ControlPanel(props: ControlPanelProps) {
             format={v => v.toFixed(2)}
             valueClassName={props.turbulenceIntensity > 1.0 ? 'text-orange-400' : undefined}
             onChange={props.onTurbulenceIntensityChange}
+            tooltip="Adds GPU noise to the wave — higher values create wilder, more chaotic motion. Above 1.0 enters the chaos zone."
           />
           <Slider
             label="Wind Speed"
@@ -215,6 +239,7 @@ export function ControlPanel(props: ControlPanelProps) {
             format={v => v.toFixed(2)}
             unit={'\u00d7'}
             onChange={props.onWindSpeedChange}
+            tooltip="How fast the turbulence evolves through the cloth — independent of the wave frequency"
           />
         </div>
       </section>
