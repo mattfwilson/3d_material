@@ -24,6 +24,7 @@ interface ClothMeshProps {
   sheen: number          // 0.0-1.0
   normalMap: THREE.Texture | null  // DataTexture from useWeaveTexture
   weaveDepth: number     // normalScale multiplier
+  thickness: number      // MeshPhysicalMaterial thickness (subsurface depth)
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +200,7 @@ export function ClothMesh({
   sheen,
   normalMap,
   weaveDepth,
+  thickness,
 }: ClothMeshProps) {
   const { frequency, amplitude, flutterSpeed, turbulenceIntensity, windSpeed } = physics
   // Ref to capture shader.uniforms from onBeforeCompile for per-frame updates
@@ -289,6 +291,10 @@ export function ClothMesh({
     material.normalScale.set(weaveDepth, weaveDepth)
     material.needsUpdate = true
   }, [material, normalMap, weaveDepth])
+
+  useEffect(() => {
+    material.thickness = thickness
+  }, [material, thickness])
 
   // Per-frame uniform updates — CPU loop replaced by uniform writes only
   useFrame(({ clock }) => {
