@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Suspense } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Scene } from './components/Scene'
 import { ControlPanel } from './components/ControlPanel'
@@ -197,8 +197,7 @@ export default function App() {
     <div className="flex w-screen h-screen bg-[#111111]">
       <Canvas className="flex-1" dpr={[1, 2]} camera={{ position: [0, 1, 4], fov: 50 }}>
         <color attach="background" args={['#111111']} />
-        <Suspense fallback={null}>
-          <Scene
+        <Scene
             physics={{ frequency, amplitude, flutterSpeed, turbulenceIntensity, windSpeed }}
             width={width}
             height={height}
@@ -218,7 +217,6 @@ export default function App() {
             meshResolution={meshResolution}
             thickness={thickness}
           />
-        </Suspense>
       </Canvas>
       <ControlPanel
         frequency={frequency} onFrequencyChange={setFrequency}

@@ -74,7 +74,7 @@ describe('ClothMesh GPU shader displacement', () => {
     // DERIVATIVE_NORMAL_GLSL replaces #include <normal_fragment_begin>
     expect(mockShader.fragmentShader).toContain('dFdx( vViewPosition )')
     expect(mockShader.fragmentShader).toContain('dFdy( vViewPosition )')
-    expect(mockShader.fragmentShader).toContain('geometryNormal = normal')
+    expect(mockShader.fragmentShader).toContain('normalize( cross( fdx, fdy ) )')
     expect(DERIVATIVE_NORMAL_GLSL).toContain('dFdx')
   })
 

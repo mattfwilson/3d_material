@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, Suspense } from 'react'
 import { OrbitControls, Environment } from '@react-three/drei'
 import type { BufferGeometry } from 'three'
 import { ClothMesh, type PhysicsProps } from './ClothMesh'
@@ -44,6 +44,7 @@ export function Scene({
   weaveAngle,
   hdriPreset,
   envIntensity,
+  hdriEnabled,
   meshResolution,
 }: SceneProps) {
   const geometryRef = useRef<BufferGeometry>(null!)
@@ -65,11 +66,15 @@ export function Scene({
       />
       <ambientLight intensity={0.4} />
       <directionalLight position={[5, 10, 5]} intensity={1.0} />
-      <Environment
-        preset={hdriPreset}
-        background={false}
-        environmentIntensity={envIntensity}
-      />
+      {hdriEnabled && (
+        <Suspense fallback={null}>
+          <Environment
+            preset={hdriPreset}
+            background={false}
+            environmentIntensity={envIntensity}
+          />
+        </Suspense>
+      )}
       <ClothMesh
         geometryRef={geometryRef}
         width={width}
