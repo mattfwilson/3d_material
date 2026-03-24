@@ -46,6 +46,7 @@ export function Scene({
   envIntensity,
   hdriEnabled,
   meshResolution,
+  thickness,
 }: SceneProps) {
   const geometryRef = useRef<BufferGeometry>(null!)
   const colorString = `hsl(${hue}, ${saturation}%, ${lightness}%)`
@@ -88,6 +89,7 @@ export function Scene({
         normalMap={normalMap}
         weaveDepth={weaveDepth}
         meshResolution={meshResolution}
+        thickness={thickness}
       />
     </>
   )
