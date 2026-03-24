@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
-status: Executing Phase 06
-stopped_at: Phase 6 UI-SPEC approved
-last_updated: "2026-03-23T19:49:13.634Z"
+status: Phase complete — ready for verification
+stopped_at: Phase 6 Plan 01 - paused at Task 4 human-verify checkpoint
+last_updated: "2026-03-24T19:13:01.875Z"
 progress:
   total_phases: 12
   completed_phases: 5
@@ -64,6 +64,7 @@ Plan: 1 of 1
 | Phase 04-url-persistence P03 | 0 | 1 | 0 |
 | Phase 05 P01 | 2 | 2 tasks | 4 files |
 | Phase 05 P02 | 724 | 2 tasks | 5 files |
+| Phase 06 P01 | 10 | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,9 @@ Recent decisions affecting current work:
 - [Phase 05-01]: Noise amplitude scaled by 0.3 factor — intensity=1.0 reads as gusty breeze (~0.3 world units), intensity>1.0 unclamped (chaos mode per D-10)
 - [Phase 05-02]: valueClassName prop on Slider uses CSS inheritance for default color — span inherits text-neutral-400 from parent div, overrides only when prop is provided
 - [Phase 05-02]: Slider count updated to 19 (not 18) — Plan 01 added Resolution slider not counted in Plan 02 spec; always run full suite before updating count expectations
+- [Phase 06]: Physics params grouped as PhysicsProps object on ClothMesh/Scene (D-11) — enables batch preset application, avoids render cascade
+- [Phase 06]: FABRIC_PRESETS exported const drives 4 fabric types (silk/denim/canvas/velvet) with 5 physics + 3 texture values each; canvas values anchor to DEFAULTS
+- [Phase 06]: Weave sliders removed from ControlPanel (D-10); weavePreset consolidated to fabricType; handleFabricTypeChange sets 8 state values atomically
 
 ### Critical Decisions for v1.1 (from research)
 
@@ -136,7 +140,7 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-23T19:30:29.569Z
-Stopped at: Phase 6 UI-SPEC approved
-Resume file: .planning/phases/06-fabric-preset-state-and-physics/06-UI-SPEC.md
+Last session: 2026-03-24T19:13:01.870Z
+Stopped at: Phase 6 Plan 01 - paused at Task 4 human-verify checkpoint
+Resume file: None
 Next action: `/gsd:plan-phase 5`

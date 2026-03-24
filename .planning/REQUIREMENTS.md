@@ -54,8 +54,8 @@
 
 ### Fabric Presets
 
-- [ ] **FABR-01**: User can select a fabric type (Silk, Denim, Canvas, Velvet) via preset buttons
-- [ ] **FABR-02**: Selecting a fabric preset applies distinct physics properties (stiffness, weight, damping)
+- [x] **FABR-01**: User can select a fabric type (Silk, Denim, Canvas, Velvet) via preset buttons
+- [x] **FABR-02**: Selecting a fabric preset applies distinct physics properties (stiffness, weight, damping)
 - [ ] **FABR-03**: Selecting a fabric preset applies distinct visual shader settings for that fabric type
 
 ### Shader Realism
@@ -149,8 +149,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | WIND-02 | Phase 5 | Complete |
 | WIND-03 | Phase 5 | Complete |
 | WIND-04 | Phase 5 | Complete |
-| FABR-01 | Phase 6 | Pending |
-| FABR-02 | Phase 6 | Pending |
+| FABR-01 | Phase 6 | Complete |
+| FABR-02 | Phase 6 | Complete |
 | FABR-03 | Phase 7 | Pending |
 | SHAD-01 | Phase 7 | Pending |
 | SHAD-02 | Phase 7 | Pending |
