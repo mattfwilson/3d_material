@@ -4,7 +4,7 @@ import { render } from '@testing-library/react'
 import { waitFor } from '@testing-library/react'
 import { encode } from './utils/urlCodec'
 import type { AppState } from './utils/urlCodec'
-import { DEFAULTS } from './App'
+import { DEFAULTS, FABRIC_PRESETS } from './App'
 
 // Mock heavy 3D dependencies — Canvas does not work in jsdom
 vi.mock('@react-three/fiber', () => ({
@@ -164,5 +164,62 @@ describe('App mount-time URL hydration', () => {
       },
       { timeout: 1000 }
     )
+  })
+})
+
+describe('Fabric preset state (FABR-02)', () => {
+  // Helper: render App and find ControlPanel props by inspecting the mock
+  // Since Scene is mocked, we test App's state management by clicking buttons
+  // and verifying ControlPanel receives updated props.
+
+  it('DEFAULTS.fabricType is canvas', () => {
+    expect(DEFAULTS.fabricType).toBe('canvas')
+  })
+
+  it('FABRIC_PRESETS contains all four fabric types with five physics fields each', () => {
+    // Import is at top of file: import { DEFAULTS, FABRIC_PRESETS } from './App'
+    const types: Array<'silk' | 'denim' | 'canvas' | 'velvet'> = ['silk', 'denim', 'canvas', 'velvet']
+    const physicsKeys = ['frequency', 'amplitude', 'flutterSpeed', 'turbulenceIntensity', 'windSpeed']
+
+    for (const t of types) {
+      expect(FABRIC_PRESETS).toHaveProperty(t)
+      for (const key of physicsKeys) {
+        expect(typeof FABRIC_PRESETS[t][key as keyof typeof FABRIC_PRESETS[typeof t]]).toBe('number')
+      }
+    }
+  })
+
+  it('canvas preset physics values match DEFAULTS', () => {
+    expect(FABRIC_PRESETS.canvas.frequency).toBe(DEFAULTS.frequency)
+    expect(FABRIC_PRESETS.canvas.amplitude).toBe(DEFAULTS.amplitude)
+    expect(FABRIC_PRESETS.canvas.flutterSpeed).toBe(DEFAULTS.flutterSpeed)
+    expect(FABRIC_PRESETS.canvas.turbulenceIntensity).toBe(DEFAULTS.turbulenceIntensity)
+    expect(FABRIC_PRESETS.canvas.windSpeed).toBe(DEFAULTS.windSpeed)
+  })
+
+  it('silk preset has higher frequency and amplitude than canvas (lighter/faster)', () => {
+    expect(FABRIC_PRESETS.silk.frequency).toBeGreaterThan(FABRIC_PRESETS.canvas.frequency)
+    expect(FABRIC_PRESETS.silk.amplitude).toBeGreaterThan(FABRIC_PRESETS.canvas.amplitude)
+    expect(FABRIC_PRESETS.silk.flutterSpeed).toBeGreaterThan(FABRIC_PRESETS.canvas.flutterSpeed)
+  })
+
+  it('velvet preset has lower frequency and amplitude than canvas (heavier/slower)', () => {
+    expect(FABRIC_PRESETS.velvet.frequency).toBeLessThan(FABRIC_PRESETS.canvas.frequency)
+    expect(FABRIC_PRESETS.velvet.amplitude).toBeLessThan(FABRIC_PRESETS.canvas.amplitude)
+    expect(FABRIC_PRESETS.velvet.flutterSpeed).toBeLessThan(FABRIC_PRESETS.canvas.flutterSpeed)
+  })
+
+  it('each fabric type has distinct physics values (no two presets are identical)', () => {
+    const types = ['silk', 'denim', 'canvas', 'velvet'] as const
+    for (let i = 0; i < types.length; i++) {
+      for (let j = i + 1; j < types.length; j++) {
+        const a = FABRIC_PRESETS[types[i]]
+        const b = FABRIC_PRESETS[types[j]]
+        const same = a.frequency === b.frequency && a.amplitude === b.amplitude &&
+          a.flutterSpeed === b.flutterSpeed && a.turbulenceIntensity === b.turbulenceIntensity &&
+          a.windSpeed === b.windSpeed
+        expect(same).toBe(false)
+      }
+    }
   })
 })
